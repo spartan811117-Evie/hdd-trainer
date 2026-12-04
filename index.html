@@ -1,0 +1,3497 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1a1410">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="trainer-version" content="1">
+<meta name="description" content="HDD Trainer: directional drilling practice — driller and locator seats.">
+<title>HDD Trainer v1</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1410'/%3E%3Cpolygon points='16,4 22,28 16,24 10,28' fill='%23e8a05c'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    height: 100%;
+    background: #1a1410;
+    color: #e8d5c0;
+    font-family: Arial, Helvetica, sans-serif;
+    overflow: hidden;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom, 0px));
+  }
+  header {
+    width: 100%; max-width: 440px;
+    display: flex; justify-content: space-between; align-items: center;
+    margin-bottom: 4px; gap: 8px;
+  }
+  h1 { font-size: 1.02rem; color: #e8a05c; white-space: nowrap; }
+  h1 .ver { font-size: 0.68em; color: #f0c040; margin-left: 3px; vertical-align: super; }
+  .stats { display: flex; gap: 6px; font-size: 0.68rem; color: #a89078; white-space: nowrap; flex-wrap: wrap; justify-content: flex-end; }
+  .stats b { color: #e8d5c0; }
+  .stats b.low { color: #e07050; }
+  .stats b.hot { color: #f0c040; }
+  .stats b.ok { color: #8fe07a; }
+  .toolbar { width: 100%; max-width: 440px; display: flex; gap: 8px; margin-bottom: 6px; }
+  button {
+    font: inherit; font-weight: 700; color: #e8a05c;
+    background: #3a2818; border: 2px solid #c4783a; border-radius: 10px;
+    padding: 8px 12px; cursor: pointer;
+  }
+  button:active { background: #4a3420; }
+  button.secondary { margin-left: auto; background: transparent; color: #a89078; border-color: #3d2e22; }
+  button:disabled { opacity: 0.45; }
+  #gameWrap {
+    width: 100%; max-width: 440px;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #1e1712;
+    border: 3px solid #e8a05c;
+    border-radius: 10px;
+    padding: 3px;
+    position: relative;
+    overflow: hidden;
+  }
+  #view { display: block; width: 100%; height: 100%; border-radius: 6px; touch-action: none; }
+  #fxLabel {
+    position: absolute; inset: 0; pointer-events: none;
+    display: flex; align-items: center; justify-content: center;
+    font-weight: 900; letter-spacing: 0.06em; text-align: center;
+    text-shadow: 0 2px 0 #000, 0 0 18px currentColor;
+    opacity: 0; transform: scale(0.7);
+    transition: opacity 0.15s linear, transform 0.15s ease-out;
+  }
+  #fxLabel.show { opacity: 1; transform: scale(1); }
+  #skipBtn {
+    display: none;
+    position: absolute;
+    right: 8px; bottom: 8px;
+    z-index: 6;
+    padding: 6px 12px;
+    font-size: 0.78rem;
+    background: rgba(58,40,24,0.92);
+  }
+  #skipBtn.show { display: block; }
+  .controls {
+    width: 100%; max-width: 440px;
+    display: flex; justify-content: center; align-items: center;
+    gap: 16px; margin-top: 8px;
+  }
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    width: 100%;
+    max-width: 360px;
+  }
+  .actions button { width: 100%; min-height: 58px; font-size: 0.92rem; }
+  #spinBtn { color: #8fe07a; border-color: #6aaa58; background: #1e2e18; }
+  #spinBtn.held { background: #2a4a22; }
+  #boreBtn { color: #ffe566; border-color: #ffe566; background: #4a3a10; grid-column: 2; grid-row: 1; }
+  #boreBtn.held { background: #6a5418; }
+  #potholeBtn { color: #8fe07a; border-color: #6aaa58; grid-column: 1 / span 2; }
+  #potholeBtn:disabled { color: #6e5a46; border-color: #3d2e22; background: transparent; }
+  .hint { margin-top: 5px; font-size: 0.68rem; color: #a89078; max-width: 440px; text-align: center; line-height: 1.35; }
+  .overlay {
+    display: none; position: fixed; inset: 0; z-index: 20;
+    background: rgba(0,0,0,0.78);
+    align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .overlay.show { display: flex; }
+  .card {
+    background: #241c16; border: 2px solid #e8a05c; border-radius: 14px;
+    padding: 20px 18px; width: 92%; max-width: 340px; text-align: center;
+    max-height: 92vh; overflow: auto;
+  }
+  .card h2 { color: #f0c040; margin: 4px 0 8px; font-size: 1.35rem; }
+  .card p { color: #a89078; margin-bottom: 10px; font-size: 0.86rem; line-height: 1.45; }
+  .card button { width: 100%; margin-top: 6px; }
+  .card.lose h2 { color: #e07050; }
+  .card.strike h2 { color: #ffd200; }
+  .legend {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px;
+    text-align: left; font-size: 0.75rem; color: #c8b49c; margin: 8px 0 12px;
+  }
+  .legend i {
+    display: inline-block; width: 10px; height: 10px; border-radius: 2px;
+    margin-right: 6px; vertical-align: -1px;
+  }
+  .job { color: #e8d5c0; font-weight: 700; }
+  .scoreline { color: #ffe566; font-weight: 700; font-size: 0.95rem; margin: 4px 0 10px; }
+  @media (max-height: 700px) {
+    .actions button { min-height: 50px; }
+    h1 { font-size: 0.95rem; }
+  }
+  .seat-tag { font-size: 0.6em; color: #1a1410; background: #ffe566; border-radius: 6px; padding: 1px 5px; margin-left: 4px; vertical-align: 2px; }
+  body.seat-locator .seat-tag { background: #8fe07a; }
+  body.seat-driller .loc-only { display: none !important; }
+  body.seat-locator .drv-only { display: none !important; }
+  .toolbar button.secondary { margin-left: auto; }
+  .actions {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; max-width: 360px;
+  }
+  .actions button { width: 100%; min-height: 54px; font-size: 0.92rem; }
+  .actions button.small, .locpad button.small { min-height: 40px; font-size: 0.8rem; }
+  #spinBtn { color: #8fe07a; border-color: #6aaa58; background: #1e2e18; }
+  #spinBtn.held { background: #2a4a22; }
+  #boreBtn { color: #ffe566; border-color: #ffe566; background: #4a3a10; }
+  #boreBtn.held { background: #6a5418; }
+  #pullBtn { color: #e8d5c0; border-color: #8a6a4a; background: #2a2018; }
+  #pullBtn.held { background: #4a3828; }
+  #potholeBtn, #potholeBtn2 { color: #8fe07a; border-color: #6aaa58; }
+  #potholeBtn.armed, #potholeBtn2.armed { background: #2a4a22; color: #ffe566; border-color: #ffe566; }
+  #potholeBtn:disabled, #potholeBtn2:disabled { color: #6e5a46; border-color: #3d2e22; background: transparent; }
+  .locpad { display: flex; flex-direction: column; gap: 7px; width: 100%; max-width: 360px; }
+  .steerRow { display: grid; grid-template-columns: 54px 1fr 54px; gap: 8px; align-items: center; }
+  .steerRow button { min-height: 42px; font-size: 1.3rem; padding: 0; }
+  #steerOut { text-align: center; font-weight: 700; font-size: 0.85rem; color: #8fe07a; background: #10180f; border: 2px solid #3a5a32; border-radius: 10px; padding: 9px 4px; }
+  #steerOut.hot { color: #f0c040; border-color: #8a7020; }
+  #steerOut.low { color: #e07050; border-color: #8a3a28; }
+  .locBtns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .locBtns button { min-height: 52px; font-size: 0.9rem; }
+  #readBtn { color: #8fe07a; border-color: #6aaa58; background: #1e2e18; }
+  #callBtn { color: #ffe566; border-color: #ffe566; background: #4a3a10; }
+  #callBtn:disabled { opacity: 0.45; }
+  .card.wide { max-width: 380px; }
+  .seats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 10px; }
+  .seat { display: flex; flex-direction: column; gap: 4px; align-items: center; padding: 10px 6px; color: #a89078; border-color: #3d2e22; background: #1e1712; margin-top: 0 !important; }
+  .seat b { font-size: 1rem; }
+  .seat small { font-size: 0.68rem; font-weight: 400; line-height: 1.3; }
+  .seat.sel { color: #ffe566; border-color: #ffe566; background: #3a2a10; }
+  .seat[data-seat="locator"].sel { color: #8fe07a; border-color: #8fe07a; background: #1e2e18; }
+  .scen-head { text-align: left; font-size: 0.72rem; color: #a89078; font-weight: 700; letter-spacing: 0.08em; margin: 2px 0 4px; }
+  .scen-list { display: flex; flex-direction: column; gap: 5px; margin-bottom: 8px; }
+  .scen { text-align: left; padding: 7px 10px; margin-top: 0 !important; color: #c8b49c; border-color: #3d2e22; background: #1e1712; font-size: 0.82rem; }
+  .scen small { display: block; font-weight: 400; font-size: 0.68rem; color: #8a7a68; margin-top: 1px; }
+  .scen.bad b::after { content: " · bad day"; color: #e07050; font-size: 0.68rem; }
+  .scen.sel { color: #ffe566; border-color: #c4783a; background: #3a2818; }
+  .card.coach { border-color: #8fe07a; text-align: left; }
+  .coach-tag { display: inline-block; font-size: 0.68rem; font-weight: 900; letter-spacing: 0.12em; color: #1a1410; background: #8fe07a; border-radius: 6px; padding: 2px 7px; }
+  .card.coach.warn { border-color: #f0c040; } .card.coach.warn .coach-tag { background: #f0c040; }
+  .card.coach.bad { border-color: #e07050; } .card.coach.bad .coach-tag { background: #e07050; }
+  .card.coach h2 { text-align: left; }
+  .coach-what { color: #e8d5c0 !important; }
+  .coach-pro { background: #1a2416; border: 1px solid #3a5a32; border-radius: 10px; padding: 8px 10px; margin-bottom: 8px; }
+  .coach-pro b { color: #8fe07a; font-size: 0.78rem; letter-spacing: 0.04em; }
+  .coach-pro p { margin: 4px 0 0 !important; color: #c8d8b8 !important; }
+  .scoreline .row { display: flex; justify-content: space-between; font-size: 0.82rem; font-weight: 400; color: #c8b49c; padding: 1px 0; }
+  .scoreline .row b { color: #e8d5c0; }
+  .scoreline .row.neg b { color: #e07050; }
+  .scoreline .row.tot { border-top: 1px solid #4a3a2a; margin-top: 4px; padding-top: 4px; font-weight: 700; color: #ffe566; }
+  .scoreline .row.tot b { color: #ffe566; }
+  .hint.radio { color: #8fe07a; }
+  @media (max-height: 700px) {
+    .actions button { min-height: 46px; }
+    .locBtns button { min-height: 44px; }
+    .steerRow button { min-height: 36px; }
+    #steerOut { padding: 6px 4px; }
+  }
+  #boreBtn, #potholeBtn, #spinBtn { grid-column: auto; grid-row: auto; }
+  .controls { margin-top: 7px; }
+</style>
+</head>
+<body class="seat-driller">
+  <header>
+    <h1>HDD Trainer <span class="ver">v1</span> <span class="seat-tag" id="seatTag">DRILLER</span></h1>
+    <div class="stats">
+      <div>Job <b id="level">1</b></div>
+      <div>Time <b id="timer">0:00</b></div>
+      <div><span id="depthLbl">Depth</span> <b id="depth">—</b></div>
+      <div>Rod <b id="rod">—</b></div>
+      <div><span id="faceLbl">Face</span> <b id="face">12</b></div>
+      <div>Bend <b id="bend">—</b></div>
+      <div>Strikes <b id="strikes">0/2</b></div>
+      <div class="loc-only">Score <b id="score">0</b></div>
+    </div>
+  </header>
+  <div class="toolbar">
+    <button type="button" id="menuBtn">Menu</button>
+    <button type="button" id="muteBtn" aria-label="Mute">Sound</button>
+    <button type="button" id="newJob" class="secondary">New layout</button>
+  </div>
+  <div id="gameWrap">
+    <canvas id="view" width="400" height="520"></canvas>
+    <div id="fxLabel"></div>
+    <button type="button" id="skipBtn">Skip</button>
+  </div>
+  <div class="controls">
+    <div class="actions drv-only">
+      <button type="button" id="spinBtn">HOLD SPIN</button>
+      <button type="button" id="boreBtn">HOLD BORE</button>
+      <button type="button" id="pullBtn" class="small">PULL BACK</button>
+      <button type="button" id="potholeBtn" class="small">Pothole</button>
+    </div>
+    <div class="locpad loc-only">
+      <div class="steerRow">
+        <button type="button" id="steerDown" aria-label="Less steer">−</button>
+        <div id="steerOut">Straight — rotate</div>
+        <button type="button" id="steerUp" aria-label="More steer">+</button>
+      </div>
+      <div class="locBtns">
+        <button type="button" id="readBtn">READ DEPTH</button>
+        <button type="button" id="callBtn">SEND CALL</button>
+      </div>
+      <button type="button" id="potholeBtn2" class="small">Pothole</button>
+    </div>
+  </div>
+  <p class="hint" id="hint">Pick a seat and a job.</p>
+
+  <div class="overlay show" id="titleOverlay">
+    <div class="card wide" id="titleCard">
+      <h2>HDD Trainer <span class="ver">v1</span></h2>
+      <p>Directional drilling practice for the crew. Same rods, same 10% rating, same paint — pick a seat.</p>
+      <div class="seats">
+        <button type="button" class="seat sel" data-seat="driller"><b>DRILLER</b><small>Run the rig. Set the clock face and push rod.</small></button>
+        <button type="button" class="seat" data-seat="locator"><b>LOCATOR</b><small>Walk the box. Find the head and call the steer.</small></button>
+      </div>
+      <div class="scen-head">Job</div>
+      <div class="scen-list" id="scenList"></div>
+      <button type="button" id="howBtn" class="secondary" style="margin-left:0">How to play</button>
+      <button type="button" id="startBtn">Start the job</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="howOverlay">
+    <div class="card">
+      <h2>How to play</h2>
+      <p style="text-align:left">
+        <b style="color:#ffe566">DRILLER</b> — Set the bit face on the clock dial by the rig (tap or drag, or <b>Q/E</b> and the arrows). <b>12</b> is up, <b>6</b> is down, <b>3</b> is hard right, <b>9</b> is hard left. <b>Hold BORE</b> (Space) to push rod and steer that way. <b>Hold SPIN</b> (S) while boring to rotate and go straight. <b>PULL BACK</b> (Z) backs up along the hole.<br><br>
+        <b style="color:#8fe07a">LOCATOR</b> — You walk the receiver ("the box") on the surface. You can't see the head. Drag on the map (or WASD / arrows) to walk. Watch the readout: signal goes up as you get close, the line arrow says which way the bore is, and depth shows only when you're right over the head. Tap the box to open the full receiver. When you're over it, <b>READ DEPTH</b> (R), set the call on the clock dial (Q/E) and the steer length (− / +, or [ ]), then <b>SEND CALL</b> (Enter). The driller pushes one rod: that many feet steered, then rotates the rest.<br><br>
+        <b>Rods:</b> each 10-foot rod is rated for about <b style="color:#8fe07a">10%</b> of bend — about 5 feet of steer. Past 14.5% the rods are unhappy. <b style="color:#e07050">18% snaps one</b>.<br><br>
+        <b>Paint is not proof.</b> Some jobs have a wrong mark, a line nobody marked, or an old buried box. <b>Pothole</b> (P) digs a test hole and shows exactly what's there and how deep. Tap Pothole, then tap the map where you want to dig. Look for clues: valve lids, patched asphalt.<br><br>
+        <b>Views:</b> tap the box for the receiver screen (L). Tap the rig for the driller's trail view with the rig remote (T). Tap again or press Esc to come back.<br><br>
+        The white dashed line is the bore plan, drawn from the paint. Stay near it — unless a pothole tells you otherwise.
+      </p>
+      <button type="button" id="howBack">Got it</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="coachOverlay">
+    <div class="card coach" id="coachCard">
+      <div class="coach-tag">COACH</div>
+      <h2 id="coachTitle">Coach</h2>
+      <p class="coach-what" id="coachWhat"></p>
+      <div class="coach-pro"><b>What a pro does</b><p id="coachPro"></p></div>
+      <button type="button" id="coachOk">Got it</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="endOverlay">
+    <div class="card" id="endCard">
+      <h2 id="endTitle">Bore complete</h2>
+      <p id="endJob" class="job"></p>
+      <p id="endMsg"></p>
+      <div id="endScore" class="scoreline"></div>
+      <button type="button" id="endPrimary">Next job</button>
+      <button type="button" id="endSecondary" class="secondary" style="margin-left:0">Replay</button>
+    </div>
+  </div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ---- engine: copied from Under the Street v4 (dig-game) ---- */
+  const TYPES = {
+    electric:  { color: "#e31321", label: "ELECTRIC",      letter: "E",  z: [2.4, 4.6], r: 0.18 },
+    gas:       { color: "#ffd200", label: "GAS",           letter: "G",  z: [1.6, 3.1], r: 0.16 },
+    comms:     { color: "#ff6600", label: "COMMS / FIBER", letter: "C",  z: [1.5, 3.4], r: 0.12 },
+    water:     { color: "#1a6fff", label: "WATER",         letter: "W",  z: [3.6, 5.6], r: 0.28 },
+    sewer:     { color: "#12a85a", label: "SEWER",         letter: "S",  z: [5.6, 8.0], r: 0.40 },
+    reclaimed: { color: "#9b3de0", label: "RECLAIMED",     letter: "R",  z: [3.0, 5.0], r: 0.22 }
+  };
+  const TYPE_ORDER = ["gas", "electric", "comms", "water", "sewer", "reclaimed"];
+  const JOBS = [
+    { name: "Elm Street drop", sub: "Quiet house drop, two locates on site" },
+    { name: "Alley pedestal", sub: "Tight easement behind the lots" },
+    { name: "West Boulevard crossing", sub: "Full street, laterals both ways" },
+    { name: "Five-utility tangle", sub: "Everyone showed up to mark today" },
+    { name: "Rush hour on Main", sub: "Narrow windows and honest 2-foot offsets" }
+  ];
+  const MAX_LEVEL = JOBS.length;
+  const STRIKES_MAX = 2;
+  const HEAD_R = 0.28;
+  const CLEAR = 0.42;
+  const POTHOLE_R = 3.5;  // a real test hole, not a 9-ft daylight window
+  const POTHOLE_T = 3.0;
+  const MAX_OFF = 2.0;
+  const VERSION = "1.0";  // HDD Trainer (engine copied from Under the Street v4)
+  const ROD_LEN = 10;
+  const SAFE_BEND = 10;
+  const YELLOW_BEND = 10;
+  const RED_BEND = 14.5;
+  const SNAP_BEND = 18;
+  const CRAWL = 4.6;
+  const INTRO_MS = 3400;
+  const TURN_RATE = 0.0905;
+
+  function mulberry32(a) {
+    return function () {
+      a |= 0;
+      a = a + 0x6D2B79F5 | 0;
+      let t = Math.imul(a ^ a >>> 15, 1 | a);
+      t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+      return ((t ^ t >>> 14) >>> 0) / 4294967296;
+    };
+  }
+  function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
+  function lerp(a, b, t) { return a + (b - a) * t; }
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function dist2(ax, ay, bx, by) { const dx = ax - bx, dy = ay - by; return dx * dx + dy * dy; }
+  function fmtTime(s) {
+    s = Math.max(0, s);
+    const m = Math.floor(s / 60);
+    const r = Math.floor(s % 60);
+    return m + ":" + String(r).padStart(2, "0");
+  }
+  function segDist(px, py, ax, ay, bx, by) {
+    const abx = bx - ax, aby = by - ay;
+    const len2 = abx * abx + aby * aby;
+    let t = 0;
+    if (len2 > 1e-8) t = clamp(((px - ax) * abx + (py - ay) * aby) / len2, 0, 1);
+    const x = ax + abx * t, y = ay + aby * t;
+    return Math.hypot(px - x, py - y);
+  }
+  function smoothstep(t) { t = clamp(t, 0, 1); return t * t * (3 - 2 * t); }
+  function vlen(x, y, z) { return Math.hypot(x, y, z || 0); }
+  function vnorm(x, y, z) {
+    const L = Math.hypot(x, y, z) || 1e-9;
+    return { hx: x / L, hy: y / L, hz: z / L };
+  }
+  function vdot(a, b) { return a.hx * b.hx + a.hy * b.hy + a.hz * b.hz; }
+  function bendPct(a, b) {
+    const d = clamp(vdot(a, b), -1, 1);
+    return 100 * Math.sqrt(Math.max(0, 1 - d * d));
+  }
+  // Tool-face basis in the plane perpendicular to the bore.
+  // "Up" is shallower (toward the surface, -z). "Right" is sky × heading,
+  // so a +x world turn when the head is pointed up the street.
+  // Built this way so clock 3 and 9 (and 1/11, 2/10, …) are exact mirrors.
+  function steerBasis(dir) {
+    const skyX = 0, skyY = 0, skyZ = -1;
+    let rx = skyY * dir.hz - skyZ * dir.hy;
+    let ry = skyZ * dir.hx - skyX * dir.hz;
+    let rz = skyX * dir.hy - skyY * dir.hx;
+    let rL = Math.hypot(rx, ry, rz);
+    if (rL < 1e-6) { rx = 1; ry = 0; rz = 0; rL = 1; }
+    rx /= rL; ry /= rL; rz /= rL;
+    let ux = dir.hy * rz - dir.hz * ry;
+    let uy = dir.hz * rx - dir.hx * rz;
+    let uz = dir.hx * ry - dir.hy * rx;
+    const uL = Math.hypot(ux, uy, uz) || 1;
+    ux /= uL; uy /= uL; uz /= uL;
+    return { right: { hx: rx, hy: ry, hz: rz }, up: { hx: ux, hy: uy, hz: uz } };
+  }
+  // Rotate heading by `angle` radians toward a clock hour (12=up, 3=right, 6=down, 9=left).
+  function steerByFace(dir, hour, angle) {
+    if (!angle) return { hx: dir.hx, hy: dir.hy, hz: dir.hz };
+    const phi = (((hour % 12) + 12) % 12) * (Math.PI / 6);
+    const b = steerBasis(dir);
+    const sr = Math.sin(phi), su = Math.cos(phi);
+    const ax = su * b.up.hx + sr * b.right.hx;
+    const ay = su * b.up.hy + sr * b.right.hy;
+    const az = su * b.up.hz + sr * b.right.hz;
+    const c = Math.cos(angle), s = Math.sin(angle);
+    return clampHeading(vnorm(dir.hx * c + ax * s, dir.hy * c + ay * s, dir.hz * c + az * s));
+  }
+  function clampHour(h) {
+    return ((Math.round(h) - 1) % 12 + 12) % 12 + 1;
+  }
+  function clampHeading(h) {
+    let n = vnorm(h.hx, h.hy, h.hz);
+    if (n.hy < 0.22) {
+      n.hy = 0.22;
+      n = vnorm(n.hx, n.hy, n.hz);
+    }
+    if (Math.abs(n.hz) > 0.55) {
+      n.hz = clamp(n.hz, -0.55, 0.55);
+      n = vnorm(n.hx, n.hy, n.hz);
+    }
+    return n;
+  }
+
+  /* ---------- audio ---------- */
+  let audioCtx = null, muted = false, drillGain = null, drillOsc = null;
+  function ensureAudio() {
+    if (muted) return null;
+    if (!audioCtx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      audioCtx = new AC();
+    }
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    return audioCtx;
+  }
+  function beep(freq, dur, type, vol, slide) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = type || "square";
+    o.frequency.setValueAtTime(freq, ac.currentTime);
+    if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(40, slide), ac.currentTime + dur);
+    g.gain.setValueAtTime(vol || 0.07, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    o.connect(g); g.connect(ac.destination);
+    o.start(); o.stop(ac.currentTime + dur + 0.02);
+  }
+  function noiseBurst(dur, vol) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    const n = ac.createBuffer(1, ac.sampleRate * dur, ac.sampleRate);
+    const d = n.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length);
+    const s = ac.createBufferSource(); s.buffer = n;
+    const g = ac.createGain();
+    g.gain.setValueAtTime(vol || 0.12, ac.currentTime);
+    g.gain.exponentialRampToValueAtTime(0.0001, ac.currentTime + dur);
+    const f = ac.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 400;
+    s.connect(f); f.connect(g); g.connect(ac.destination);
+    s.start();
+  }
+  function drillOn(on) {
+    const ac = ensureAudio();
+    if (!ac) return;
+    if (on) {
+      if (drillOsc) return;
+      drillOsc = ac.createOscillator();
+      drillGain = ac.createGain();
+      drillOsc.type = "sawtooth";
+      drillOsc.frequency.value = 70;
+      drillGain.gain.value = 0.025;
+      const f = ac.createBiquadFilter(); f.type = "lowpass"; f.frequency.value = 280;
+      drillOsc.connect(f); f.connect(drillGain); drillGain.connect(ac.destination);
+      drillOsc.start();
+    } else if (drillOsc) {
+      try { drillOsc.stop(); } catch (e) {}
+      drillOsc.disconnect(); drillGain.disconnect();
+      drillOsc = drillGain = null;
+    }
+  }
+  function sfxWin() { beep(440, 0.12, "triangle", 0.08); setTimeout(() => beep(554, 0.12, "triangle", 0.08), 90); setTimeout(() => beep(659, 0.28, "triangle", 0.1), 180); }
+  function sfxStrike() { noiseBurst(0.35, 0.18); beep(180, 0.4, "sawtooth", 0.1, 70); setTimeout(() => beep(140, 0.5, "square", 0.08, 60), 80); }
+  function sfxPothole() { noiseBurst(0.22, 0.14); beep(220, 0.12, "triangle", 0.05, 140); }
+  function sfxBreakout() { noiseBurst(0.4, 0.2); beep(90, 0.5, "sawtooth", 0.12, 40); }
+  function sfxRod() { beep(520, 0.06, "square", 0.04); beep(180, 0.08, "triangle", 0.03); }
+  function sfxSnap() {
+    noiseBurst(0.28, 0.22);
+    beep(520, 0.12, "square", 0.12, 90);
+    setTimeout(() => beep(140, 0.55, "sawtooth", 0.12, 40), 60);
+  }
+  function sfxWarn() { beep(340, 0.08, "square", 0.05); }
+
+  /* ================= HDD TRAINER: core ================= */
+  const LOC_CRAWL = 2.4;        // driller push speed while you locate (ft/s)
+  const WALK = 4.2;             // locator walking speed (ft/s)
+  const SIM_DL = 0.5;           // rod-call integration step (ft); solver and AI driller share it
+  const TURN_PER_FT = TURN_RATE / CRAWL;   // same turn per foot as the v4 driller seat
+  const LOCK_R = 2.0;           // box must be this close (horizontal ft) to make a call
+  const ADD_ROD_S = 1.0;
+  const POTHOLES_TRAINER = 4;
+  const STEER_MAX = 10;
+  const SOLVER_STEERS = [2, 3, 4, 5];       // all ≤ 5 ft ⇒ ≤ ~9.8% per rod (inside the 10% rating)
+
+  const canvas = document.getElementById("view");
+  const wrap = document.getElementById("gameWrap");
+  const ctx = canvas.getContext("2d");
+  const $ = (id) => document.getElementById(id);
+  const el = {
+    level: $("level"), timer: $("timer"), depth: $("depth"), depthLbl: $("depthLbl"),
+    rod: $("rod"), face: $("face"), faceLbl: $("faceLbl"), bend: $("bend"), strikes: $("strikes"), score: $("score"),
+    seatTag: $("seatTag"),
+    pothole: $("potholeBtn"), pothole2: $("potholeBtn2"), bore: $("boreBtn"), spin: $("spinBtn"), pull: $("pullBtn"),
+    steerDown: $("steerDown"), steerUp: $("steerUp"), steerOut: $("steerOut"), read: $("readBtn"), call: $("callBtn"),
+    hint: $("hint"), mute: $("muteBtn"), fx: $("fxLabel"), skip: $("skipBtn"),
+    title: $("titleOverlay"), how: $("howOverlay"), end: $("endOverlay"), coach: $("coachOverlay"),
+    coachCard: $("coachCard"), coachTitle: $("coachTitle"), coachWhat: $("coachWhat"), coachPro: $("coachPro"),
+    endCard: $("endCard"), endTitle: $("endTitle"), endJob: $("endJob"), endMsg: $("endMsg"), endScore: $("endScore"),
+    endPrimary: $("endPrimary"), endSecondary: $("endSecondary"), scenList: $("scenList")
+  };
+
+  const SCENARIOS = [
+    { id: "clean",  name: "Clean shot",          sub: "Good paint, no surprises. Learn the rhythm.",            level: 1, bad: [] },
+    { id: "inlet",  name: "Curb inlet",          sub: "A catch basin sits on the straight line.",                level: 2, bad: [] },
+    { id: "wrong",  name: "Mark's off",          sub: "One line is painted in the wrong spot.",                  level: 2, bad: ["wrong"] },
+    { id: "nomark", name: "No paint",            sub: "A live line nobody marked. Look for clues.",              level: 2, bad: ["unmarked"] },
+    { id: "buried", name: "Buried box",          sub: "An old structure under a patch in the street.",           level: 3, bad: ["buried"] },
+    { id: "badday", name: "Bad day on the job",  sub: "Wrong mark, no paint, and a buried box. Pothole first.",  level: 3, bad: ["wrong", "unmarked", "buried"] }
+  ];
+
+  const COACH = {
+    strike_marked: { tone: "bad", title: "Line strike",
+      what: (c) => "You hit the " + c.label + " at " + c.z + "′. The paint showed you where it ran (within 2 feet), but paint never tells you depth.",
+      pro: "Pothole every crossing before the head gets there. Get the real depth, then hold at least a foot of clearance over or under it." },
+    strike_unmarked: { tone: "bad", title: "Hit an unmarked line",
+      what: (c) => "That " + c.label + " at " + c.z + "′ had no paint at all. Somebody missed it, or it was never called in.",
+      pro: "Treat clues as lines until a pothole proves otherwise: valve lids, meters, risers, pedestals, patched trenches. If it looks like a utility, stop and dig." },
+    strike_wrong: { tone: "bad", title: "The mark was wrong",
+      what: (c) => "The " + c.label + " paint was " + c.off + " ft from the real line — outside the 2-foot tolerance. You trusted the paint.",
+      pro: "Pothole where your bore crosses or runs beside a line, and trust the hole, not the paint. If it doesn't match, stop and get it re-marked." },
+    breakout: { tone: "bad", title: "Broke out in the road",
+      what: () => "The head came up through the asphalt. Pitch was climbing and nobody called it down in time.",
+      pro: "Watch pitch on the receiver. Under pavement, keep the planned depth and call a 6 o'clock early — a rod before you get shallow, not after." },
+    snap: { tone: "bad", title: "Rod snapped",
+      what: (c) => "Rod " + c.rod + " took " + c.bend + "% of bend. It's rated for 10% and lets go near 18%.",
+      pro: "Spread the turn over several rods. Steer a few feet, then rotate the rest of the rod. Never hold one face for a whole rod." },
+    red: { tone: "warn", title: "Rods are unhappy",
+      what: (c) => "Rod " + c.rod + " hit " + c.bend + "% — past the 14.5% red line. One more like that and you're fishing for a broken rod.",
+      pro: "Back off: shorter steer, more rotating. If the plan needs a tight turn, start it a rod earlier and split it in two." },
+    badcall: { tone: "warn", title: "That call stressed the rod",
+      what: (c) => "Calling " + c.steer + " ft of steer put " + c.bend + "% in rod " + c.rod + ". The rating is 10%.",
+      pro: "About 5 feet of steer is 10% on a 10-foot rod. Call 3 to 5 feet and let the driller rotate the rest. Rods stay happy, bore stays on line." },
+    lost: { tone: "warn", title: "Lost the head",
+      what: (c) => "You made a call while the receiver was " + c.d + " ft from the head. The driller can't steer off a guess.",
+      pro: "Walk until the ball sits in the box and the line arrow centers, then read depth and make the call. Signal peaks right over the transmitter." },
+    inlet: { tone: "warn", title: "Head jammed on an inlet",
+      what: () => "The head ran into a storm inlet box. Those concrete boxes go down 5 to 7 feet.",
+      pro: "Plan around visible structures from the first rod. You can't move 3 feet sideways in one rod without stressing it." },
+    buried: { tone: "warn", title: "Hit a buried structure",
+      what: () => "That was an old vault under the pavement. The only clue was a patched square in the asphalt.",
+      pro: "Patches and saw cuts mean somebody dug there before. Pothole it before you bore under it." },
+    drift: { tone: "warn", title: "Walking off line",
+      what: () => "You've been more than 3 feet off the bore while the driller was pushing.",
+      pro: "Stay over the head as the rod goes in. Walk the plan line and use the left/right arrow to stay centered. Lose the signal and you lose the head." }
+  };
+
+  /* ---------- rod-call physics (shared by the solver and the AI driller) ---------- */
+  function bendLoad(bend) { return 1 - 0.28 * clamp((bend - 10) / 8, 0, 1); }
+  function reachedPit(target, x, y) { return Math.hypot(x - target.x, y - target.y) <= 2.15 && y >= target.y - 1.6; }
+
+  // One SIM_DL sub-step: steer first (if steer feet remain), then advance.
+  function callSubstep(p, rodH, hour, steerLeft) {
+    let dir = p.dir, used = 0;
+    if (steerLeft > 1e-6) {
+      used = Math.min(SIM_DL, steerLeft);
+      dir = steerByFace(dir, hour, TURN_PER_FT * used * bendLoad(bendPct(rodH, dir)));
+    }
+    return {
+      x: p.x + dir.hx * SIM_DL, y: p.y + dir.hy * SIM_DL, z: p.z + dir.hz * SIM_DL,
+      dir, used, bend: bendPct(rodH, dir)
+    };
+  }
+
+  function simCall(env, s, hour, steerFt, collect) {
+    const rodH = s.dir;
+    let p = { x: s.x, y: s.y, z: s.z, dir: s.dir };
+    let left = steerFt, peak = 0;
+    const n = Math.round(ROD_LEN / SIM_DL);
+    for (let k = 1; k <= n; k++) {
+      const q = callSubstep(p, rodH, hour, left);
+      left -= q.used;
+      peak = Math.max(peak, q.bend);
+      p = { x: q.x, y: q.y, z: q.z, dir: q.dir };
+      if (collect) collect.push({ x: p.x, y: p.y, z: p.z });
+      if (q.bend >= SNAP_BEND) return { snap: true, peak, ...p };
+      const blk = blockedAt(env.world, env.lines, p.x, p.y, p.z, env.inlets);
+      if (blk) return { hit: blk, peak, ...p };
+      if (reachedPit(env.target, p.x, p.y)) return { reached: true, peak, ...p };
+    }
+    return { peak, ...p };
+  }
+
+  function solveCalls(env, start, opts) {
+    opts = opts || {};
+    const maxRods = opts.maxRods || 8, maxNodes = opts.maxNodes || 2600;
+    const acts = [{ hour: 12, steer: 0 }];
+    for (const st of SOLVER_STEERS) for (let h = 1; h <= 12; h++) acts.push({ hour: h, steer: st });
+    const q = [{ x: start.x, y: start.y, z: start.z, dir: start.dir, rods: 0, prev: -1, act: null }];
+    const seen = new Set();
+    const key = (s) => [Math.round(s.x * 2), Math.round(s.y), Math.round(s.z * 2),
+      Math.round(Math.atan2(s.dir.hx, s.dir.hy) * 8), Math.round(s.dir.hz * 8)].join(",");
+    seen.add(key(q[0]));
+    function calls(i, last) {
+      const out = last ? [last] : [];
+      let c = q[i];
+      while (c && c.act) { out.push(c.act); c = c.prev >= 0 ? q[c.prev] : null; }
+      return out.reverse();
+    }
+    for (let i = 0; i < q.length && i < maxNodes; i++) {
+      const s = q[i];
+      if (s.rods >= maxRods) continue;
+      for (const act of acts) {
+        const r = simCall(env, s, act.hour, act.steer, null);
+        if (r.reached) return { ok: true, rods: s.rods + 1, calls: calls(i, act), nodes: q.length };
+        if (r.hit || r.snap) continue;
+        const ns = { x: r.x, y: r.y, z: r.z, dir: r.dir, rods: s.rods + 1, prev: i, act };
+        const k = key(ns);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        q.push(ns);
+      }
+    }
+    return { ok: false, rods: 0, calls: [], nodes: q.length };
+  }
+
+  function simulateCalls(env, start, calls) {
+    const pts = [{ x: start.x, y: start.y, z: start.z }];
+    const stations = [];
+    let s = { x: start.x, y: start.y, z: start.z, dir: start.dir };
+    for (let i = 0; i < calls.length; i++) {
+      const r = simCall(env, s, calls[i].hour, calls[i].steer, pts);
+      stations.push({ x: r.x, y: r.y, z: r.z, rod: i + 1 });
+      s = { x: r.x, y: r.y, z: r.z, dir: r.dir };
+      if (r.reached || r.hit || r.snap) break;
+    }
+    return { pts, stations };
+  }
+
+  function planAtY(pts, y) {
+    if (!pts || !pts.length) return null;
+    if (y <= pts[0].y) return pts[0];
+    for (let i = 1; i < pts.length; i++) {
+      if (pts[i].y >= y) {
+        const a = pts[i - 1], b = pts[i];
+        const t = (y - a.y) / ((b.y - a.y) || 1);
+        return { x: lerp(a.x, b.x, t), y, z: lerp(a.z, b.z, t) };
+      }
+    }
+    return pts[pts.length - 1];
+  }
+  function distToPolyline(pts, x, y) {
+    if (!pts || pts.length < 2) return 0;
+    let best = Infinity;
+    for (let i = 1; i < pts.length; i++) best = Math.min(best, segDist(x, y, pts[i - 1].x, pts[i - 1].y, pts[i].x, pts[i].y));
+    return best;
+  }
+
+  /* ---------- scenarios: v4 level + bad-day hazards ---------- */
+  function believedLines(lines) {
+    // The plan is drawn from the paint: marked lines where the paint says, unmarked ones don't exist.
+    return lines.filter(L => !L.unmarked).map(L => Object.assign({}, L, { ax: L.mx1, ay: L.my1, bx: L.mx2, by: L.my2 }));
+  }
+
+  function addHazards(bad, B, planPts, rng, clues) {
+    const w = B.world;
+    const mains = B.lines.filter(L => L.kind === "main");
+    const busyY = (y, gap) => mains.some(L => Math.abs(L.ay - y) < gap) ||
+      B.inlets.some(I => Math.abs(I.y - y) < I.d / 2 + gap);
+    function streetYs() {
+      const ys = [];
+      for (let y = w.street0 + 2.2; y <= w.street1 - 2.2; y += 0.5) ys.push(y);
+      for (let i = ys.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [ys[i], ys[j]] = [ys[j], ys[i]]; }
+      return ys;
+    }
+    for (const kind of bad) {
+      if (kind === "unmarked") {
+        const y = streetYs().find(v => !busyY(v, 2.4));
+        if (y == null) return false;
+        const typ = pick(rng, ["electric", "comms", "gas"]);
+        const T = TYPES[typ];
+        const p = planAtY(planPts, y);
+        const z = clamp(p.z, T.z[0] - 0.4, T.z[1] + 0.8);
+        B.lines.push({
+          typ, kind: "main", unmarked: true, hazard: "unmarked",
+          color: T.color, label: T.label, letter: T.letter, r: T.r, z: clamp(p.z, 1.2, 7.8),
+          mx1: 0.6, my1: y, mx2: w.w - 0.6, my2: y,
+          ax: 0.4, ay: y, bx: w.w - 0.4, by: y, revealed: false, hit: false
+        });
+        const side = p.x > w.w / 2 ? 1 : -1;
+        const cx = clamp(p.x - side * (6.5 + rng() * 3), 2.4, w.w - 2.4);
+        clues.push({ kind: "lid", x: cx, y, letter: T.letter, color: T.color });
+        void z;
+      } else if (kind === "wrong") {
+        const y1 = (w.street0 + w.street1) / 2 + 1.5;
+        const y2 = B.target.y - 4.8;
+        if (y2 - y1 < 6) return false;
+        const p = planAtY(planPts, (y1 + y2) / 2);
+        const typ = pick(rng, ["water", "electric", "comms"]);
+        const T = TYPES[typ];
+        const off = 4.4 + rng() * 0.8;
+        const sgn = p.x + off < w.w - 2 ? 1 : -1;
+        const ax = p.x + (rng() * 0.4 - 0.2);
+        B.lines.push({
+          typ, kind: "lateral", wrongMark: true, hazard: "wrong", markOff: off,
+          color: T.color, label: T.label, letter: T.letter, r: T.r, z: clamp(p.z + (rng() * 0.4 - 0.2), 1.2, 7.8),
+          mx1: ax + sgn * off, my1: y1, mx2: ax + sgn * off, my2: y2,
+          ax, ay: y1, bx: ax, by: y2, revealed: false, hit: false
+        });
+      } else if (kind === "buried") {
+        const y = streetYs().find(v => !busyY(v, 1.8) && !B.lines.some(L => L.unmarked && Math.abs(L.ay - v) < 2));
+        if (y == null) return false;
+        const p = planAtY(planPts, y);
+        const I = makeInlet(p.x, y, { w: 2.4, d: 2.2, z1: clamp(p.z + 1.5, 3.5, 7.6), curb: "mid" });
+        I.hidden = true; I.found = false; I.hazard = "buried"; I.label = "OLD VAULT";
+        B.inlets.push(I);
+        clues.push({ kind: "patch", x: p.x + (rng() * 0.6 - 0.3), y: y + (rng() * 0.6 - 0.3), w: 3.6, d: 3.2 });
+      }
+    }
+    return true;
+  }
+
+  function pathHits(env, pts) {
+    for (const p of pts) {
+      const b = blockedAt(env.world, env.lines, p.x, p.y, p.z, env.inlets);
+      if (b && typeof b === "object") return b;
+    }
+    return null;
+  }
+
+  function buildScenario(idx, seed) {
+    const sc = SCENARIOS[clamp(idx, 0, SCENARIOS.length - 1)];
+    let fallback = null;
+    for (let tries = 0; tries < 16; tries++) {
+      const s = (seed + tries * 7919) >>> 0;
+      const B = buildLevel(sc.level, s);
+      if (!B.solvable) continue;
+      const start = { x: B.start.x, y: B.start.y, z: B.start.z, dir: { hx: 0, hy: 1, hz: 0 } };
+      const envBel = { world: B.world, lines: believedLines(B.lines), inlets: B.inlets.slice(), target: B.target };
+      const plan = solveCalls(envBel, start);
+      if (!plan.ok) continue;
+      const planSim = simulateCalls(envBel, start, plan.calls);
+      const rng = mulberry32((s ^ 0x5bd1e995) >>> 0);
+      const clues = [];
+      if (!addHazards(sc.bad, B, planSim.pts, rng, clues)) continue;
+      const envTrue = { world: B.world, lines: B.lines, inlets: B.inlets, target: B.target };
+      const truth = solveCalls(envTrue, start);
+      if (!truth.ok) continue;
+      const hit = pathHits(envTrue, planSim.pts);
+      const planHitsHazard = !!(hit && hit.hazard);
+      const out = { sc, idx, seed: s, B, start, plan, planSim, truth, clues, planHitsHazard, tries };
+      if (!sc.bad.length || planHitsHazard) return out;
+      if (!fallback) fallback = out;
+    }
+    if (fallback) return fallback;
+    // Last resort: the plain v4 level (always solvable by the v4 solver), no extra hazards.
+    const B = buildLevel(sc.level, seed >>> 0);
+    const start = { x: B.start.x, y: B.start.y, z: B.start.z, dir: { hx: 0, hy: 1, hz: 0 } };
+    const envT = { world: B.world, lines: B.lines, inlets: B.inlets, target: B.target };
+    const truth = solveCalls(envT, start, { maxNodes: 6000 });
+    const planSim = simulateCalls(envT, start, truth.calls);
+    return { sc, idx, seed, B, start, plan: truth, planSim, truth, clues: [], planHitsHazard: false, tries: 99 };
+  }
+
+  /* ---------- level gen (v4 engine) ---------- */
+  /* ---------- level gen ---------- */
+  function makeWorld(level) {
+    const w = 32;
+    const h = 50 + Math.min(8, (level - 1) * 2);
+    return {
+      w, h,
+      yard0: 0,
+      walk0: 9.0,
+      street0: 11.2,
+      street1: h - 10.2,
+      walk1: h - 8.0,
+      yard1: h
+    };
+  }
+
+  function lineClearanceOk(lines, z, margin) {
+    for (const L of lines) {
+      if (L.kind !== "main") continue;
+      if (Math.abs(z - L.z) < L.r + HEAD_R + margin) return false;
+    }
+    return true;
+  }
+
+  function lateralsHaveGap(world, lines, minGap) {
+    const xs = lines.filter(L => L.kind === "lateral").map(L => L.ax).sort((a, b) => a - b);
+    if (!xs.length) return true;
+    if (xs[0] - 1.2 > minGap) return true;
+    if (world.w - 1.2 - xs[xs.length - 1] > minGap) return true;
+    for (let i = 1; i < xs.length; i++) if (xs[i] - xs[i - 1] > minGap) return true;
+    return false;
+  }
+
+  function inletHits(I, x, y, z) {
+    const hw = I.w / 2 + HEAD_R, hd = I.d / 2 + HEAD_R;
+    if (x >= I.x - hw && x <= I.x + hw && y >= I.y - hd && y <= I.y + hd && z <= I.z1 + HEAD_R + 0.2) {
+      return true;
+    }
+    if (I.pipe) {
+      const d = segDist(x, y, I.pipe.ax, I.pipe.ay, I.pipe.bx, I.pipe.by);
+      if (d < I.pipe.r + HEAD_R && Math.abs(z - I.pipe.z) < I.pipe.r + HEAD_R + CLEAR) return true;
+    }
+    return false;
+  }
+
+  function hitInletAt(inlets, x, y, z) {
+    if (!inlets) return null;
+    for (const I of inlets) if (inletHits(I, x, y, z)) return I;
+    return null;
+  }
+
+  function boxHitsSegment(I, ax, ay, bx, by) {
+    const n = 28;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, x = lerp(ax, bx, t), y = lerp(ay, by, t);
+      if (x >= I.x - I.w / 2 && x <= I.x + I.w / 2 && y >= I.y - I.d / 2 && y <= I.y + I.d / 2) return true;
+    }
+    return false;
+  }
+
+  function straightBlocked(start, target, inlets, world, lines, z) {
+    const n = 40;
+    for (let i = 1; i <= n; i++) {
+      const t = i / n;
+      const x = lerp(start.x, target.x, t), y = lerp(start.y, target.y, t);
+      if (blockedAt(world, lines, x, y, z, inlets)) return true;
+    }
+    return false;
+  }
+
+  function blockedAt(world, lines, x, y, z, inlets) {
+    if (x < 1.15 || x > world.w - 1.15 || y < 1.0 || y > world.h - 1.0) return "bounds";
+    if (z < 0.18 || z > 8.7) return "depth";
+    if (y >= world.street0 && y <= world.street1 && z < 0.45) return "breakout";
+    const inn = hitInletAt(inlets, x, y, z);
+    if (inn) return inn;
+    for (const L of lines) {
+      const d = segDist(x, y, L.ax, L.ay, L.bx, L.by);
+      if (d < L.r + HEAD_R && Math.abs(z - L.z) < L.r + HEAD_R + CLEAR) return L;
+    }
+    return null;
+  }
+
+  function sampleActions(maxSin) {
+    // Player can set any of 12 faces, or spin (straight), or steer only part of a rod.
+    const acts = [{ hour: 12, mag: 0 }];
+    const rings = [0.45 * maxSin, 0.75 * maxSin, maxSin];
+    for (const mag of rings) {
+      for (let h = 1; h <= 12; h++) acts.push({ hour: h, mag });
+    }
+    return acts;
+  }
+
+  function applyDeflect(dir, ux, uz, mag) {
+    let e1x = dir.hy, e1y = -dir.hx, e1z = 0;
+    let L1 = Math.hypot(e1x, e1y, e1z);
+    if (L1 < 1e-5) { e1x = 1; e1y = 0; e1z = 0; L1 = 1; }
+    e1x /= L1; e1y /= L1; e1z /= L1;
+    let e2x = dir.hy * e1z - dir.hz * e1y;
+    let e2y = dir.hz * e1x - dir.hx * e1z;
+    let e2z = dir.hx * e1y - dir.hy * e1x;
+    const L2 = Math.hypot(e2x, e2y, e2z) || 1;
+    e2x /= L2; e2y /= L2; e2z /= L2;
+    return clampHeading(vnorm(
+      dir.hx + mag * (ux * e1x + uz * e2x),
+      dir.hy + mag * (ux * e1y + uz * e2y),
+      dir.hz + mag * (ux * e1z + uz * e2z)
+    ));
+  }
+
+  function solvePath(world, lines, start, target, maxBend, inlets) {
+    const maxSin = maxBend / 100;
+    const acts = sampleActions(maxSin);
+    const startDir = { hx: 0, hy: 1, hz: 0 };
+    const q = [{ x: start.x, y: start.y, z: start.z, dir: startDir, rods: 0, prev: -1 }];
+    const seen = new Set();
+    function key(s) {
+      return [
+        Math.round(s.x * 2),
+        Math.round(s.y * 1),
+        Math.round(s.z * 2),
+        Math.round(Math.atan2(s.dir.hx, s.dir.hy) * 8),
+        Math.round(s.dir.hz * 8)
+      ].join(",");
+    }
+    seen.add(key(q[0]));
+    const maxRods = 8;
+    const maxNodes = 5000;
+    for (let i = 0; i < q.length && i < maxNodes; i++) {
+      const s = q[i];
+      if (Math.hypot(s.x - target.x, s.y - target.y) <= 2.15 && s.y >= target.y - 1.6) {
+        const pts = [];
+        let c = s;
+        while (c) { pts.push({ x: c.x, y: c.y, z: c.z }); c = c.prev >= 0 ? q[c.prev] : null; }
+        pts.reverse();
+        return { ok: true, rods: s.rods, pts };
+      }
+      if (s.rods >= maxRods) continue;
+      for (let a = 0; a < acts.length; a++) {
+        const act = acts[a];
+        const nd = act.mag === 0 ? s.dir : steerByFace(s.dir, act.hour, Math.asin(clamp(act.mag, 0, 0.999)));
+        if (bendPct(s.dir, nd) > maxBend + 0.05) continue;
+        let nx = s.x, ny = s.y, nz = s.z, hit = false, reached = false;
+        const steps = 8, stepL = ROD_LEN / steps;
+        for (let k = 1; k <= steps; k++) {
+          nx = s.x + nd.hx * stepL * k;
+          ny = s.y + nd.hy * stepL * k;
+          nz = s.z + nd.hz * stepL * k;
+          if (blockedAt(world, lines, nx, ny, nz, inlets)) { hit = true; break; }
+          if (Math.hypot(nx - target.x, ny - target.y) <= 2.15 && ny >= target.y - 1.6) {
+            reached = true;
+            break;
+          }
+        }
+        if (reached) {
+          const pts = [{ x: nx, y: ny, z: nz }];
+          let c = s;
+          while (c) { pts.push({ x: c.x, y: c.y, z: c.z }); c = c.prev >= 0 ? q[c.prev] : null; }
+          pts.reverse();
+          return { ok: true, rods: s.rods + 1, pts };
+        }
+        if (hit) continue;
+        const ns = { x: nx, y: ny, z: nz, dir: nd, rods: s.rods + 1, prev: i };
+        const k = key(ns);
+        if (seen.has(k)) continue;
+        seen.add(k);
+        q.push(ns);
+      }
+    }
+    return { ok: false, rods: 0, pts: [] };
+  }
+
+  function makeInlet(x, y, opts) {
+    opts = opts || {};
+    return {
+      kind: "inlet",
+      x: x, y: y,
+      w: opts.w == null ? 2.8 : opts.w,
+      d: opts.d == null ? 2.2 : opts.d,
+      z1: opts.z1 == null ? 5.3 : opts.z1,
+      curb: opts.curb || "far",
+      pipe: opts.pipe || null
+    };
+  }
+
+  function syncInletPipe(I, world) {
+    if (!I || !I.pipe || !world) return;
+    I.pipe.ax = clamp(I.x - 2.2, 1.4, world.w - 1.4);
+    I.pipe.ay = I.y;
+    I.pipe.bx = clamp(I.x + 2.2, 1.4, world.w - 1.4);
+    I.pipe.by = I.y;
+  }
+
+  // Keep the far-curb box on the start–target line and deep enough that a
+  // mid-depth straight bore cannot slip under it. Going around stays the plan.
+  function pinBlockingInlet(I, start, target, world, startZ) {
+    if (!I) return;
+    const t = (I.y - start.y) / ((target.y - start.y) || 1);
+    I.x = clamp(lerp(start.x, target.x, t), 3.2, world.w - 3.2);
+    I.z1 = Math.min(7.6, Math.max(I.z1, startZ + 1.6, 6.8));
+    syncInletPipe(I, world);
+  }
+
+  function placeInlets(level, world, start, target, rng) {
+    const inlets = [];
+    if (level < 2) return inlets;
+    // Far-curb catch basin sits on the straight path — visible, and you have enough
+    // rods after the near curb to steer around it under the 10% rating.
+    const yFar = world.street1 - 0.55;
+    const tFar = (yFar - start.y) / ((target.y - start.y) || 1);
+    const xLine = lerp(start.x, target.x, tFar);
+    const xBlock = clamp(xLine, 3.2, world.w - 3.2);
+    const far = makeInlet(xBlock, yFar, {
+      w: 2.55 + rng() * 0.2,
+      d: 2.2,
+      z1: 6.8 + rng() * 0.4,
+      curb: "far",
+      pipe: {
+        ax: clamp(xBlock - 2.2, 1.4, world.w - 1.4),
+        ay: yFar,
+        bx: clamp(xBlock + 2.2, 1.4, world.w - 1.4),
+        by: yFar,
+        z: 4.8,
+        r: 0.32
+      }
+    });
+    inlets.push(far);
+
+    if (level >= 3) {
+      // Near-curb inlet off the travel line (flavor + a second visible box)
+      const yNear = world.street0 + 0.55;
+      const side = (xBlock >= start.x ? -1 : 1);
+      const xNear = clamp(start.x + side * (5.5 + rng() * 2.2), 3.2, world.w - 3.2);
+      inlets.push(makeInlet(xNear, yNear, {
+        w: 2.5, d: 2.1, z1: 4.8 + rng() * 0.5, curb: "near"
+      }));
+    }
+    if (level >= 5) {
+      // Mid-block grate, slightly off the line so a last-second straight clip is possible
+      // but a planned 10% steer still clears it.
+      const yMid = lerp(world.street0, world.street1, 0.42 + rng() * 0.12);
+      const tMid = (yMid - start.y) / ((target.y - start.y) || 1);
+      const xMidLine = lerp(start.x, target.x, tMid);
+      const xMid = clamp(xMidLine + (xBlock >= start.x ? -1.1 : 1.1), 3.5, world.w - 3.5);
+      inlets.push(makeInlet(xMid, yMid, {
+        w: 2.4, d: 2.0, z1: 5.2, curb: "mid"
+      }));
+    }
+    return inlets;
+  }
+
+  function buildLevel(level, seed) {
+
+    const rng = mulberry32(seed >>> 0);
+    const world = makeWorld(level);
+    const job = JOBS[clamp(level, 1, MAX_LEVEL) - 1];
+    const nMains = Math.min(5, level);
+    const nLats = level <= 2 ? 1 : Math.min(4, level - 1);
+    const offScale = level === 1 ? 0.7 : level === 2 ? 1.2 : 2.0;
+    const potholes = level <= 2 ? 3 : level <= 4 ? 2 : 1;
+    const targetType = level % 2 === 0 ? "pedestal" : "drop";
+
+    const startX = world.w * 0.48;
+    const entryPit = { x: startX, y: 4.0, z: 1.2 };
+    const start = { x: startX, y: 6.8, z: 3.2 };
+    const maxTx = level <= 2 ? 1.4 : 2.2;
+    let target = {
+      x: clamp(startX + (rng() * 2 - 1) * maxTx, 5, world.w - 5),
+      y: world.h - 3.4,
+      z: 2.8,
+      type: targetType
+    };
+
+    const mainPref = ["gas", "comms", "water", "electric", "sewer", "reclaimed"];
+    const latPref = ["electric", "comms", "water", "gas"];
+
+    let lines = [];
+    let inlets = [];
+    let solved = null;
+    for (let attempt = 0; attempt < 24; attempt++) {
+      lines = [];
+      inlets = [];
+      const usedY = [];
+      const streetSpan = world.street1 - world.street0;
+      for (let i = 0; i < nMains; i++) {
+        const typ = mainPref[i % mainPref.length];
+        const T = TYPES[typ];
+        let yMark, ok = false;
+        for (let t = 0; t < 12 && !ok; t++) {
+          yMark = world.street0 + 2.2 + rng() * (streetSpan - 4.4);
+          ok = usedY.every(y => Math.abs(y - yMark) > 3.1);
+        }
+        if (!ok) yMark = world.street0 + 2.4 + i * (streetSpan - 4) / Math.max(1, nMains - 1);
+        usedY.push(yMark);
+        const off = (rng() * 2 - 1) * offScale;
+        const yAct = clamp(yMark + off, world.street0 + 0.8, world.street1 - 0.8);
+        const z = lerp(T.z[0], T.z[1], rng());
+        lines.push({
+          typ, kind: "main",
+          color: T.color, label: T.label, letter: T.letter, r: T.r, z,
+          mx1: 0.6, my1: yMark, mx2: world.w - 0.6, my2: yMark,
+          ax: 0.4, ay: yAct, bx: world.w - 0.4, by: yAct,
+          revealed: false, hit: false
+        });
+      }
+      lines.sort((a, b) => a.z - b.z);
+      for (let i = 1; i < lines.length; i++) {
+        if (lines[i].kind !== "main") continue;
+        const prev = lines[i - 1];
+        if (prev && Math.abs(lines[i].z - prev.z) < 1.15) {
+          lines[i].z = clamp(prev.z + 1.2, 1.4, 8.1);
+        }
+      }
+
+      const usedX = [];
+      const corridorClear = 4.2;
+      for (let i = 0; i < nLats; i++) {
+        const typ = latPref[i % latPref.length];
+        const T = TYPES[typ];
+        let xMark, ok = false;
+        for (let t = 0; t < 14 && !ok; t++) {
+          xMark = 3 + rng() * (world.w - 6);
+          ok = Math.abs(xMark - start.x) > corridorClear && Math.abs(xMark - target.x) > corridorClear
+            && usedX.every(x => Math.abs(x - xMark) > 3.4);
+        }
+        if (!ok) xMark = (i % 2 === 0) ? 6.5 : world.w - 6.5;
+        usedX.push(xMark);
+        let xAct = clamp(xMark + (rng() * 2 - 1) * offScale, 1.4, world.w - 1.4);
+        if (Math.abs(xAct - start.x) < 2.2) xAct = start.x + (xAct >= start.x ? 2.2 : -2.2);
+        if (Math.abs(xAct - target.x) < 2.0) xAct = target.x + (xAct >= target.x ? 2.0 : -2.0);
+        xAct = clamp(xAct, 1.4, world.w - 1.4);
+        const z = lerp(T.z[0], T.z[1], rng());
+        const y1 = world.street0 + rng() * 2.2;
+        const y2 = world.h - 1.2;
+        lines.push({
+          typ, kind: "lateral",
+          color: T.color, label: T.label, letter: T.letter, r: T.r, z,
+          mx1: xMark, my1: y1, mx2: xMark, my2: y2,
+          ax: xAct, ay: y1, bx: xAct, by: y2,
+          revealed: false, hit: false
+        });
+      }
+
+      const depths = [];
+      for (let z = 0.9; z <= 8.2; z += 0.15) if (lineClearanceOk(lines, z, 0.55)) depths.push(z);
+      const gapX = lateralsHaveGap(world, lines, 3.0);
+      if (depths.length < 4 || !gapX) continue;
+      const prefer = depths.filter(z => z >= 3.0 && z <= 6.5);
+      start.z = prefer.length ? prefer[Math.floor(prefer.length / 2)] : depths[Math.floor(depths.length / 2)];
+      if (attempt >= 16) target.x = start.x;
+      inlets = placeInlets(level, world, start, target, rng);
+      if (level >= 2 && inlets[0]) pinBlockingInlet(inlets[0], start, target, world, start.z);
+      solved = solvePath(world, lines, start, target, SAFE_BEND, inlets);
+      // If the on-line box makes the 10% path too tight, shrink it a little — stay on the line.
+      if (level >= 2 && inlets[0] && (!solved.ok || !straightBlocked(start, target, inlets, world, lines, start.z))) {
+        for (let k = 0; k < 3 && !solved.ok; k++) {
+          inlets[0].w = Math.max(2.05, inlets[0].w - 0.25);
+          pinBlockingInlet(inlets[0], start, target, world, start.z);
+          solved = solvePath(world, lines, start, target, SAFE_BEND, inlets);
+        }
+      }
+      if (solved.ok && (level < 2 || straightBlocked(start, target, inlets, world, lines, start.z))) break;
+    }
+
+    if (!solved || !solved.ok || (level >= 2 && !straightBlocked(start, target, inlets, world, lines, start.z))) {
+      target.x = start.x;
+      for (const L of lines) {
+        if (L.kind !== "lateral") continue;
+        if (Math.abs(L.ax - start.x) < 2.6) L.ax = start.x + (L.ax >= start.x ? 2.6 : -2.6);
+      }
+      const depths = [];
+      for (let z = 0.9; z <= 8.2; z += 0.15) if (lineClearanceOk(lines, z, 0.55)) depths.push(z);
+      if (depths.length) start.z = depths[Math.floor(depths.length / 2)];
+      inlets = placeInlets(level, world, start, target, rng);
+      if (inlets[0]) {
+        pinBlockingInlet(inlets[0], start, target, world, start.z);
+        solved = solvePath(world, lines, start, target, SAFE_BEND, inlets);
+        for (let k = 0; k < 4 && !solved.ok; k++) {
+          inlets[0].w = Math.max(2.05, inlets[0].w - 0.2);
+          pinBlockingInlet(inlets[0], start, target, world, start.z);
+          solved = solvePath(world, lines, start, target, SAFE_BEND, inlets);
+        }
+      } else {
+        solved = solvePath(world, lines, start, target, SAFE_BEND, inlets);
+      }
+    }
+
+    const cones = [
+      { x: 2.2, y: world.walk0 - 0.3 },
+      { x: world.w - 2.2, y: world.walk0 - 0.3 },
+      { x: 2.2, y: world.walk1 + 0.4 },
+      { x: world.w - 2.2, y: world.walk1 + 0.4 }
+    ];
+
+    return {
+      level, seed, world, job, lines, inlets, start, target, potholes, cones, entryPit,
+      offScale, solvable: !!(solved && solved.ok), solution: solved,
+      straightBlocked: level >= 2 ? straightBlocked(start, target, inlets, world, lines, start.z) : false
+    };
+  }
+
+  /* ================= state ================= */
+  const state = {
+    mode: "title", seat: "driller", scenIdx: 0, level: 1, seed: 1,
+    world: null, job: null, lines: [], inlets: [], clues: [], holes: [],
+    start: null, target: null, entryPit: null, cones: [],
+    plan: { pts: [], stations: [], calls: [] }, truth: null, planHitsHazard: false,
+    jamT: 0, face: 12, spinAng: 0,
+    x: 0, y: 0, z: 0, hx: 0, hy: 1, hz: 0,
+    trail: [], rodN: 1, rodProg: 0, rodStartX: 0, rodStartY: 0, rodStartZ: 0,
+    rodStartH: { hx: 0, hy: 1, hz: 0 },
+    bend: 0, peakBend: 0, runPeakBend: 0, warnAt: 0,
+    potholesLeft: 0, potholeT: 0, potholeX: 0, potholeY: 0, armed: false,
+    strikes: 0, time: 0, score: 0, lastHit: null,
+    shake: 0, particles: [], flash: 0, flashColor: "#fff",
+    started: false, introT: 0, introMs: 0, rigCarriage: 0, snapped: false, solvable: false,
+    view: "job", viewFrom: "job", viewT: 1, rxReturn: "job",
+    box: { x: 0, y: 0 }, boxMoved: false,
+    coachSeen: {}, coachThen: null, coachPrev: "play",
+    found: 0, foundBonus: 0,
+    loc: null
+  };
+
+  function newLoc() {
+    return {
+      phase: "call", steer: 3, exec: null, t: 0,
+      readThisRod: null, lastRead: null, reads: [], calls: [],
+      lost: 0, driftT: 0, walkDevSum: 0, walkT: 0, boreDevs: [],
+      pts: { depth: 0, rods: 0 }, pen: { lost: 0, noRead: 0, jam: 0, strike: 0, stress: 0 },
+      happy: 0, stressed: 0, nearBreak: 0
+    };
+  }
+
+  function headingNow() { return { hx: state.hx, hy: state.hy, hz: state.hz }; }
+  function snapshot() {
+    return {
+      x: state.x, y: state.y, z: state.z, hx: state.hx, hy: state.hy, hz: state.hz,
+      rodN: state.rodN, rodProg: state.rodProg, bend: state.bend,
+      rodStartX: state.rodStartX, rodStartY: state.rodStartY, rodStartZ: state.rodStartZ,
+      rodStartH: { hx: state.rodStartH.hx, hy: state.rodStartH.hy, hz: state.rodStartH.hz }
+    };
+  }
+  function restoreSnap(p) {
+    state.x = p.x; state.y = p.y; state.z = p.z;
+    state.hx = p.hx; state.hy = p.hy; state.hz = p.hz;
+    state.rodN = p.rodN; state.rodProg = p.rodProg; state.bend = p.bend;
+    state.rodStartX = p.rodStartX; state.rodStartY = p.rodStartY; state.rodStartZ = p.rodStartZ;
+    state.rodStartH = { hx: p.rodStartH.hx, hy: p.rodStartH.hy, hz: p.rodStartH.hz };
+  }
+  function beginRodAtCurrent() {
+    state.rodStartX = state.x; state.rodStartY = state.y; state.rodStartZ = state.z;
+    state.rodStartH = headingNow();
+    state.rodProg = 0; state.bend = 0; state.peakBend = 0;
+  }
+
+  function endIntro() {
+    if (state.mode !== "intro") return;
+    state.x = state.start.x; state.y = state.start.y; state.z = state.start.z;
+    state.hx = 0; state.hy = 1; state.hz = 0;
+    state.trail = [snapshot()];
+    state.rodN = 1;
+    beginRodAtCurrent();
+    state.mode = "play";
+    state.introT = 1;
+    el.skip.classList.remove("show");
+    drillOn(false);
+    stamp("YOUR BORE", "#e8a05c", 700);
+    updateHud();
+  }
+  function skipIntro() { endIntro(); }
+
+  function resetRun(seat, scenIdx, seed, opts) {
+    opts = opts || {};
+    const S = buildScenario(scenIdx, seed);
+    const L = S.B;
+    state.seat = seat;
+    document.body.classList.toggle("seat-driller", seat === "driller");
+    document.body.classList.toggle("seat-locator", seat === "locator");
+    el.seatTag.textContent = seat === "driller" ? "DRILLER" : "LOCATOR";
+    state.scenIdx = S.idx; state.level = S.idx + 1; state.seed = seed;
+    state.world = L.world;
+    state.job = { name: S.sc.name, sub: S.sc.sub };
+    state.lines = L.lines; state.inlets = L.inlets || []; state.clues = S.clues; state.holes = [];
+    state.start = L.start; state.target = L.target; state.entryPit = L.entryPit; state.cones = L.cones;
+    state.plan = { pts: S.planSim.pts, stations: S.planSim.stations, calls: S.plan.calls };
+    state.truth = S.truth; state.planHitsHazard = S.planHitsHazard;
+    state.solvable = !!S.truth.ok;
+    state.jamT = 0; state.face = 12; state.spinAng = 0;
+    state.trail = []; state.rodN = 1; state.rodProg = 0; state.bend = 0; state.peakBend = 0; state.runPeakBend = 0; state.warnAt = 0;
+    state.potholesLeft = POTHOLES_TRAINER + (S.sc.bad.length > 1 ? 1 : 0); state.potholeT = 0; state.armed = false;
+    state.strikes = 0; state.time = 0; state.score = 0; state.lastHit = null;
+    state.shake = 0; state.particles = []; state.flash = 0;
+    state.started = true; state.introT = 0; state.introMs = 0; state.rigCarriage = 0; state.snapped = false; state._introStamp2 = false;
+    state.coachSeen = {}; state.coachThen = null; state.found = 0; state.foundBonus = 0;
+    state.view = "job"; state.viewFrom = "job"; state.viewT = 1;
+    state.loc = newLoc();
+    input.bore = input.spin = input.reverse = false;
+    walk.up = walk.down = walk.left = walk.right = false; walk.joy = null; walk.target = null;
+    el.title.classList.remove("show"); el.how.classList.remove("show"); el.end.classList.remove("show"); el.coach.classList.remove("show");
+    const useIntro = seat === "driller" && !opts.skipIntro;
+    state.mode = useIntro ? "intro" : "play";
+    if (useIntro) {
+      const en = vnorm(0.35, 0.72, 0.60);
+      state.x = L.entryPit.x - 2.6; state.y = L.entryPit.y - 1.0; state.z = 0.35;
+      state.hx = en.hx; state.hy = en.hy; state.hz = en.hz;
+      el.skip.classList.add("show");
+      stamp("PUSHING ROD", "#ffe566", 900);
+    } else {
+      el.skip.classList.remove("show");
+      state.x = L.start.x; state.y = L.start.y; state.z = L.start.z;
+      state.hx = 0; state.hy = 1; state.hz = 0;
+      beginRodAtCurrent();
+      state.trail = [snapshot()];
+      stamp(seat === "locator" ? "FIND THE HEAD" : "YOUR BORE", "#e8a05c", 700);
+    }
+    state.box = seat === "locator"
+      ? { x: clamp(L.start.x + 3.2, 1, L.world.w - 1), y: L.start.y - 1.2 }
+      : { x: L.start.x + 0.8, y: L.start.y + 1.2 };
+    updateLocPad();
+    updateHud();
+    radio(seat === "locator"
+      ? "Driller: \"Head's in the ground. Find it, read me a depth, and make the call.\""
+      : S.sc.name + " — " + S.sc.sub, seat === "locator");
+  }
+
+  function radio(text, isRadio) {
+    el.hint.textContent = text;
+    el.hint.classList.toggle("radio", !!isRadio);
+  }
+
+  function bendClass(p) { return p >= RED_BEND ? "low" : p >= YELLOW_BEND ? "hot" : "ok"; }
+  function fmtDepth(z) {
+    if (z == null) return "—";
+    const ft = Math.floor(z + 1e-6), inch = Math.round((z - ft) * 12);
+    return inch === 12 ? (ft + 1) + "′0″" : ft + "′" + inch + "″";
+  }
+
+  function updateHud() {
+    if (!state.world) return;
+    el.level.textContent = String(state.level);
+    el.timer.textContent = fmtTime(state.time);
+    const loc = state.seat === "locator";
+    el.depthLbl.textContent = loc ? "Read" : "Depth";
+    el.faceLbl.textContent = loc ? "Call" : "Face";
+    if (!state.started) { el.depth.textContent = "—"; el.rod.textContent = "—"; }
+    else if (loc) el.depth.textContent = state.loc && state.loc.lastRead != null ? fmtDepth(state.loc.lastRead) : "—";
+    else el.depth.textContent = state.z.toFixed(1) + "′";
+    el.rod.textContent = state.started ? String(state.rodN) : "—";
+    const spin = loc ? (state.loc && state.loc.steer === 0) : input.spin;
+    el.face.textContent = !state.started ? "—" : (spin ? (loc ? "ROT" : "SPIN") : String(state.face));
+    el.face.className = spin ? "ok" : "";
+    if (!state.started) { el.bend.textContent = "—"; el.bend.className = ""; }
+    else { el.bend.textContent = state.bend.toFixed(0) + "%"; el.bend.className = bendClass(state.bend); }
+    el.strikes.textContent = state.strikes + "/" + STRIKES_MAX;
+    el.strikes.className = state.strikes > 0 ? "low" : "";
+    if (loc && state.loc) el.score.textContent = String(locScore(false).total);
+    const ptxt = state.armed ? "Tap map to dig" : (state.potholesLeft > 0 ? ("Pothole ×" + state.potholesLeft) : "No potholes");
+    const pdis = !state.started || state.mode !== "play" || state.potholesLeft <= 0;
+    for (const b of [el.pothole, el.pothole2]) { b.textContent = ptxt; b.disabled = pdis; b.classList.toggle("armed", state.armed); }
+    if (!loc && state.z < 0.8 && inStreet(state.x, state.y)) el.depth.className = "low"; else el.depth.className = "";
+    if (loc && state.loc) el.call.disabled = state.mode !== "play" || state.loc.phase !== "call";
+  }
+
+  function updateLocPad() {
+    if (!state.loc) return;
+    const s = state.loc.steer;
+    const est = 100 * Math.sin(TURN_PER_FT * s);
+    el.steerOut.textContent = s === 0 ? "Straight — rotate whole rod" : ("Steer " + s + " ft, then rotate  ·  ≈" + est.toFixed(0) + "%");
+    el.steerOut.className = est >= RED_BEND ? "low" : est > SAFE_BEND ? "hot" : "";
+    updateHud();
+  }
+
+  function inStreet(x, y) { const w = state.world; return y >= w.street0 && y <= w.street1; }
+  function inPit(x, y, pit) { return Math.hypot(x - pit.x, y - pit.y) <= 2.15; }
+  function hitTest(x, y, z) {
+    for (const L of state.lines) {
+      const d = segDist(x, y, L.ax, L.ay, L.bx, L.by);
+      if (d < L.r + HEAD_R && Math.abs(z - L.z) < L.r + HEAD_R + CLEAR) return L;
+    }
+    return null;
+  }
+
+  /* ---------- potholes ---------- */
+  function armPothole() {
+    if (state.mode !== "play" || state.potholesLeft <= 0) return;
+    if (state.armed) {           // second press digs right here
+      const p = state.seat === "locator" ? state.box : { x: state.x, y: state.y };
+      digPothole(p.x, p.y);
+      return;
+    }
+    state.armed = true;
+    stamp("TAP WHERE TO DIG", "#8fe07a", 800);
+    updateHud();
+  }
+  function digPothole(x, y) {
+    if (state.mode !== "play" || state.potholesLeft <= 0) return false;
+    state.armed = false;
+    state.potholesLeft--;
+    state.potholeT = POTHOLE_T;
+    state.potholeX = x; state.potholeY = y;
+    const hole = { x, y, found: [], box: false };
+    let newHaz = null;
+    for (const L of state.lines) {
+      if (segDist(x, y, L.ax, L.ay, L.bx, L.by) <= POTHOLE_R) {
+        if (!L.revealed && L.hazard) newHaz = newHaz || L;
+        L.revealed = true;
+        hole.found.push({ letter: L.letter, color: L.color, z: L.z });
+      }
+    }
+    for (const I of state.inlets) {
+      if (!I.hidden) continue;
+      const dx = Math.max(0, Math.abs(x - I.x) - I.w / 2), dy = Math.max(0, Math.abs(y - I.y) - I.d / 2);
+      if (Math.hypot(dx, dy) <= POTHOLE_R) {
+        if (!I.found) newHaz = newHaz || I;
+        I.found = true; hole.box = true;
+      }
+    }
+    state.holes.push(hole);
+    sfxPothole();
+    burst(x, y, "#c4a574", 18);
+    if (newHaz) {
+      state.found++; state.foundBonus += 150;
+      const msg = newHaz.hazard === "unmarked" ? "UNMARKED LINE!" : newHaz.hazard === "wrong" ? "MARK IS OFF!" : "BURIED VAULT!";
+      stamp(msg + " +150", "#ffe566", 1300);
+    } else stamp(hole.found.length || hole.box ? "DAYLIGHT" : "NOTHING HERE", hole.found.length || hole.box ? "#8fe07a" : "#a89078", 700);
+    updateHud();
+    return true;
+  }
+
+  function burst(x, y, color, n) {
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 6;
+      state.particles.push({ x, y, z: state.z, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp,
+        life: 0.4 + Math.random() * 0.5, max: 0.9, color, r: 0.12 + Math.random() * 0.18 });
+    }
+  }
+  let stampT = 0;
+  function stamp(text, color, ms) {
+    el.fx.textContent = text;
+    el.fx.style.color = color;
+    el.fx.classList.add("show");
+    stampT = performance.now() + (ms || 800);
+  }
+
+  /* ---------- coach ---------- */
+  function showCoach(key, ctxv, then) {
+    const C = COACH[key];
+    if (!C) { if (then) then(); return; }
+    drillOn(false);
+    input.bore = input.spin = input.reverse = false;
+    el.bore.classList.remove("held"); el.spin.classList.remove("held"); el.pull.classList.remove("held");
+    walk.joy = null; walk.target = null;
+    state.coachSeen[key] = (state.coachSeen[key] || 0) + 1;
+    state.coachPrev = state.mode === "coach" ? state.coachPrev : state.mode;
+    state.mode = "coach";
+    state.coachThen = then || null;
+    state.lastCoach = key;
+    el.coachCard.className = "card coach " + (C.tone || "");
+    el.coachTitle.textContent = C.title;
+    el.coachWhat.textContent = C.what(ctxv || {});
+    el.coachPro.textContent = C.pro;
+    el.coach.classList.add("show");
+  }
+  function coachOnce(key, ctxv, then) {
+    if (state.coachSeen[key]) { if (then) then(); return false; }
+    showCoach(key, ctxv, then);
+    return true;
+  }
+  function closeCoach() {
+    if (!el.coach.classList.contains("show")) return;
+    el.coach.classList.remove("show");
+    const then = state.coachThen;
+    state.coachThen = null;
+    if (state.mode === "coach") state.mode = state.coachPrev === "coach" ? "play" : (state.coachPrev || "play");
+    if (then) then();
+    updateHud();
+  }
+
+  /* ---------- strikes / snap / end ---------- */
+  function strikeCtx(line) {
+    return line ? { label: line.label.toLowerCase(), z: line.z.toFixed(1), off: (line.markOff || 0).toFixed(1) } : {};
+  }
+  function applyStrike(line, reason) {
+    state.strikes++;
+    state.shake = 0.55; state.flash = 0.45;
+    state.flashColor = line ? line.color : "#e07050";
+    state.lastHit = { line, reason };
+    if (line) { line.hit = true; line.revealed = true; }
+    burst(state.x, state.y, state.flashColor, 28);
+    if (state.seat === "locator") state.loc.pen.strike += 300;
+    updateHud();
+    if (reason === "breakout") {
+      sfxBreakout();
+      stamp("BROKE OUT", "#e07050", 1400);
+      showCoach("breakout", {}, () => endLose("breakout"));
+      return;
+    }
+    const key = line.unmarked ? "strike_unmarked" : line.wrongMark ? "strike_wrong" : "strike_marked";
+    sfxStrike();
+    stamp("LINE STRIKE!", line.color, 900);
+    if (state.strikes >= STRIKES_MAX) { showCoach(key, strikeCtx(line), () => endLose("strike", line)); return; }
+    // back the head off so the player can go around
+    if (state.seat === "locator") rollBackRod();
+    else if (state.trail.length > 4) {
+      restoreSnap(state.trail[state.trail.length - 4]);
+      state.trail = state.trail.slice(0, -3);
+    } else { state.y = Math.max(state.start.y, state.y - 2.2); beginRodAtCurrent(); }
+    showCoach(key, strikeCtx(line), null);
+  }
+  function applySnap() {
+    state.snapped = true;
+    state.shake = 0.7; state.flash = 0.55; state.flashColor = "#e8c070";
+    burst(state.x, state.y, "#e8c070", 36);
+    burst(state.x, state.y, "#7a8a96", 16);
+    sfxSnap();
+    stamp("ROD SNAPPED!", "#e07050", 1600);
+    updateHud();
+    showCoach("snap", { rod: state.rodN, bend: state.bend.toFixed(0) }, () => endLose("snap"));
+  }
+
+  function computeScore() {   // driller seat (v4 scoring + pothole finds)
+    const timeBonus = Math.max(0, Math.round(1600 - state.time * 35));
+    const potBonus = state.potholesLeft * 100;
+    const clean = state.strikes === 0 ? 500 : 0;
+    const smooth = state.runPeakBend <= SAFE_BEND + 0.05 ? 300 : 0;
+    const finish = 1000;
+    return { total: finish + timeBonus + potBonus + clean + smooth + state.foundBonus, timeBonus, potBonus, clean, smooth, finish, found: state.foundBonus };
+  }
+
+  function locScore(win) {
+    const L = state.loc;
+    const walkAvg = L.walkT > 0 ? L.walkDevSum / L.walkT : 0;
+    const walkPts = Math.round(300 * clamp(1 - walkAvg / 4, 0, 1));
+    const boreAvg = L.boreDevs.length ? L.boreDevs.reduce((a, b) => a + b, 0) / L.boreDevs.length : 0;
+    const borePts = L.boreDevs.length ? Math.round(300 * clamp(1 - boreAvg / 4, 0, 1)) : 0;
+    const pen = L.pen.lost + L.pen.noRead + L.pen.jam + L.pen.strike + L.pen.stress;
+    const finish = win ? 1000 : 0;
+    const total = finish + walkPts + borePts + L.pts.depth + L.pts.rods + state.foundBonus - pen;
+    // best possible: finish + walk + bore + (60 depth + 40 rod) per call + every hidden hazard potholed
+    const nCalls = Math.max(L.calls, (state.truth ? state.truth.calls.length : 0), 1);
+    const max = 1600 + 100 * nCalls + 150 * (state.lines.filter(l => l.hazard).length + state.inlets.filter(i => i.hazard).length);
+    return { total, max, finish, walkPts, walkAvg, borePts, boreAvg, depth: L.pts.depth, rods: L.pts.rods, found: state.foundBonus, pen, L };
+  }
+  function grade(t, max) { const k = t / max; return k >= 0.88 ? "A" : k >= 0.76 ? "B" : k >= 0.64 ? "C" : k >= 0.5 ? "D" : "F"; }
+  function row(label, v, neg) { return '<div class="row' + (neg ? " neg" : "") + '"><span>' + label + "</span><b>" + v + "</b></div>"; }
+
+  function revealAll() { for (const I of state.inlets) if (I.hidden) I.found = true; }
+
+  function endWin() {
+    drillOn(false);
+    state.mode = "win";
+    revealAll();
+    sfxWin();
+    stamp("BORE COMPLETE", "#8fe07a", 1200);
+    el.endCard.className = "card";
+    el.endTitle.textContent = "Bore complete";
+    el.endJob.textContent = state.job.name + "  ·  " + (state.seat === "locator" ? "Locator seat" : "Driller seat");
+    if (state.seat === "locator") {
+      const S = locScore(true), L = state.loc;
+      state.score = S.total;
+      el.endMsg.textContent = "You walked the head into the " + (state.target.type === "pedestal" ? "pedestal" : "house drop") +
+        " pit in " + (state.rodN) + " rods. Happy rods " + L.happy + ", stressed " + L.stressed + ", near break " + L.nearBreak + ".";
+      el.endScore.innerHTML =
+        row("Finish", "+1000") +
+        row("Walked the line (avg " + S.walkAvg.toFixed(1) + " ft off)", "+" + S.walkPts) +
+        row("Bore on plan (avg " + S.boreAvg.toFixed(1) + " ft)", "+" + S.borePts) +
+        row("Depth reads (" + L.calls + " calls)", (S.depth >= 0 ? "+" : "") + S.depth, S.depth < 0) +
+        row("Rod calls", (S.rods >= 0 ? "+" : "") + S.rods, S.rods < 0) +
+        (S.found ? row("Pothole finds", "+" + S.found) : "") +
+        (L.pen.lost ? row("Lost the head ×" + L.lost, "−" + L.pen.lost, true) : "") +
+        (L.pen.noRead ? row("Calls without a depth read", "−" + L.pen.noRead, true) : "") +
+        (L.pen.jam ? row("Jammed on a structure", "−" + L.pen.jam, true) : "") +
+        (L.pen.strike ? row("Line strikes", "−" + L.pen.strike, true) : "") +
+        '<div class="row tot"><span>Total · grade ' + grade(S.total, S.max) + "</span><b>" + S.total + "</b></div>";
+    } else {
+      const sc = computeScore();
+      state.score = sc.total;
+      el.endMsg.textContent = "Tied in at the " + (state.target.type === "pedestal" ? "pedestal" : "house drop") + " in " + fmtTime(state.time) +
+        " with " + state.strikes + " strike" + (state.strikes === 1 ? "" : "s") + ". Peak bend " + state.runPeakBend.toFixed(0) + "%.";
+      el.endScore.innerHTML = row("Finish", "+1000") + row("Time", "+" + sc.timeBonus) + row("Potholes left", "+" + sc.potBonus) +
+        (sc.clean ? row("Clean (no strikes)", "+500") : "") + (sc.smooth ? row("Happy rods (≤10%)", "+300") : "") +
+        (sc.found ? row("Pothole finds", "+" + sc.found) : "") +
+        '<div class="row tot"><span>Total</span><b>' + sc.total + "</b></div>";
+    }
+    el.endPrimary.textContent = state.scenIdx < SCENARIOS.length - 1 ? "Next job" : "Back to job list";
+    el.endSecondary.textContent = "Replay this job";
+    el.end.classList.add("show");
+  }
+
+  function endLose(kind, line) {
+    drillOn(false);
+    state.mode = "lose";
+    revealAll();
+    el.endCard.className = "card lose";
+    const T = {
+      breakout: ["Broke out in the road", "The head came up in the asphalt."],
+      snap: ["Rod snapped — bore lost", "Rod " + state.rodN + " took " + state.bend.toFixed(0) + "% of bend."],
+      lost: ["Lost the head", "Three calls off a guess. The crew had to pothole to find the head."],
+      strike: ["Line strike — shut down", line ? "Hit the " + line.label + " at " + line.z.toFixed(1) + "′. Two strikes and the job's stopped." : "Two strikes."]
+    }[kind] || ["Job stopped", ""];
+    el.endTitle.textContent = T[0];
+    el.endJob.textContent = state.job.name + "  ·  " + (state.seat === "locator" ? "Locator seat" : "Driller seat");
+    el.endMsg.textContent = T[1] + " The real lines and structures are shown now — see where they were.";
+    if (state.seat === "locator") {
+      const S = locScore(false);
+      el.endScore.innerHTML = row("Rods in", String(state.rodN)) + row("Score so far", String(S.total)) +
+        '<div class="row tot"><span>Grade</span><b>F</b></div>';
+    } else {
+      el.endScore.innerHTML = row("Time", fmtTime(state.time)) + row("Depth", state.z.toFixed(1) + "′") + row("Rod", String(state.rodN));
+    }
+    el.endPrimary.textContent = "Try this job again";
+    el.endSecondary.textContent = "Back to job list";
+    el.end.classList.add("show");
+  }
+
+  /* ================= simulation ================= */
+  function introPose(t) {
+    const pit = state.entryPit, s = state.start;
+    const p0 = { x: pit.x - 2.6, y: pit.y - 1.05, z: 0.32 };
+    const p1 = { x: pit.x - 0.2, y: pit.y - 0.15, z: 0.9 };
+    const p2 = { x: pit.x, y: pit.y + 0.4, z: 1.8 };
+    const p3 = { x: s.x, y: s.y, z: s.z };
+    let a, b, u;
+    if (t < 0.28) { a = p0; b = p1; u = smoothstep(t / 0.28); }
+    else if (t < 0.55) { a = p1; b = p2; u = smoothstep((t - 0.28) / 0.27); }
+    else { a = p2; b = p3; u = smoothstep((t - 0.55) / 0.45); }
+    return { x: lerp(a.x, b.x, u), y: lerp(a.y, b.y, u), z: lerp(a.z, b.z, u) };
+  }
+  function stepIntro(dt) {
+    state.introMs += dt * 1000;
+    const t = clamp(state.introMs / INTRO_MS, 0, 1);
+    state.introT = t;
+    state.rigCarriage = smoothstep(clamp(t / 0.7, 0, 1));
+    const p = introPose(t);
+    const prev = { x: state.x, y: state.y, z: state.z };
+    state.x = p.x; state.y = p.y; state.z = p.z;
+    const dx = state.x - prev.x, dy = state.y - prev.y, dz = state.z - prev.z;
+    if (vlen(dx, dy, dz) > 0.002) { const n = vnorm(dx, dy, dz); state.hx = n.hx; state.hy = n.hy; state.hz = n.hz; }
+    if (state.trail.length === 0 || dist2(state.trail[state.trail.length - 1].x, state.trail[state.trail.length - 1].y, state.x, state.y) > 0.0144) state.trail.push(snapshot());
+    if (t > 0.62 && t < 0.72 && !state._introStamp2) { state._introStamp2 = true; stamp("HEAD IN", "#e8a05c", 700); }
+    updateHud();
+    if (t >= 1) endIntro();
+  }
+
+  // ---- DRILLER seat: the v4 step, plus hidden structures and coaching ----
+  function stepDriller(dt) {
+    state.time += dt;
+    const movingFwd = input.bore && !input.reverse;
+    const movingBack = input.reverse && !input.bore;
+    const spinning = input.spin;
+    if (spinning) state.spinAng += dt * 8.5;
+    drillOn((movingFwd || movingBack) && !muted);
+    aiLocator(dt);
+
+    if (movingBack) {
+      pullBack(CRAWL * 0.7 * dt);
+    } else if (movingFwd) {
+      if (!spinning) {
+        const load = clamp((state.bend - 10) / 8, 0, 1);
+        const rate = TURN_RATE * (1 - 0.28 * load);
+        const h = steerByFace(headingNow(), state.face, rate * dt);
+        state.hx = h.hx; state.hy = h.hy; state.hz = h.hz;
+      }
+      const dist = CRAWL * dt;
+      const nx = clamp(state.x + state.hx * dist, 1.15, state.world.w - 1.15);
+      const ny = clamp(state.y + state.hy * dist, 1.1, state.world.h - 1.1);
+      const nz = clamp(state.z + state.hz * dist, 0.18, 8.7);
+
+      state.bend = bendPct(state.rodStartH, headingNow());
+      if (state.bend > state.peakBend) state.peakBend = state.bend;
+      if (state.bend > state.runPeakBend) state.runPeakBend = state.bend;
+      if (state.bend >= YELLOW_BEND && state.warnAt < YELLOW_BEND) { state.warnAt = YELLOW_BEND; sfxWarn(); }
+      if (state.bend >= RED_BEND && state.warnAt < RED_BEND) {
+        state.warnAt = RED_BEND; sfxWarn();
+        if (state.bend < SNAP_BEND) coachOnce("red", { rod: state.rodN, bend: state.bend.toFixed(0) });
+        if (state.mode !== "play") return;
+      }
+      if (state.bend >= SNAP_BEND) { state.x = nx; state.y = ny; state.z = nz; applySnap(); return; }
+      if (inStreet(nx, ny) && !inPit(nx, ny, state.entryPit) && !inPit(nx, ny, state.target) && nz < 0.45) {
+        state.x = nx; state.y = ny; state.z = nz; applyStrike(null, "breakout"); return;
+      }
+      const hit = hitTest(nx, ny, nz);
+      if (hit && !hit.hit) { state.x = nx; state.y = ny; state.z = nz; applyStrike(hit, "line"); return; }
+      const inlet = hitInletAt(state.inlets, nx, ny, nz);
+      if (inlet) {
+        if (state.jamT <= 0) {
+          stamp(inlet.hidden ? "BURIED BOX — PULL BACK" : "INLET — PULL BACK", "#e8d5c0", 900);
+          noiseBurst(0.18, 0.12); beep(90, 0.2, "sawtooth", 0.06, 50);
+          state.shake = Math.max(state.shake, 0.18);
+          if (inlet.hidden && !inlet.found) { inlet.found = true; input.bore = false; el.bore.classList.remove("held"); showCoach("buried", {}); }
+          else if (!inlet.hidden && !inlet._coached) { inlet._coached = true; input.bore = false; el.bore.classList.remove("held"); coachOnce("inlet", {}); }
+        }
+        state.jamT = 0.55;
+        updateHud();
+        return;
+      }
+      state.x = nx; state.y = ny; state.z = nz;
+      state.rodProg += dist;
+      while (state.rodProg >= ROD_LEN) { state.rodProg -= ROD_LEN; state.rodN += 1; beginRodAtCurrent(); state.warnAt = 0; sfxRod(); }
+      const last = state.trail[state.trail.length - 1];
+      if (!last || dist2(last.x, last.y, state.x, state.y) > 0.0324) { state.trail.push(snapshot()); if (state.trail.length > 900) state.trail.shift(); }
+    }
+    if (inPit(state.x, state.y, state.target) && state.y >= state.target.y - 1.6) { endWin(); return; }
+    updateHud();
+  }
+
+  function pullBack(dist) {
+    let left = dist;
+    while (left > 0.0001 && state.trail.length > 1) {
+      const a = state.trail[state.trail.length - 2];
+      const b = state.trail[state.trail.length - 1];
+      const seg = vlen(b.x - a.x, b.y - a.y, b.z - a.z);
+      if (seg < 1e-4) { state.trail.pop(); continue; }
+      if (left >= seg) { left -= seg; state.trail.pop(); restoreSnap(a); }
+      else {
+        const t = left / seg;
+        state.x = b.x + (a.x - b.x) * t; state.y = b.y + (a.y - b.y) * t; state.z = b.z + (a.z - b.z) * t;
+        state.hx = b.hx; state.hy = b.hy; state.hz = b.hz;
+        state.rodN = b.rodN; state.rodProg = Math.max(0, b.rodProg - left);
+        state.rodStartX = b.rodStartX; state.rodStartY = b.rodStartY; state.rodStartZ = b.rodStartZ;
+        state.rodStartH = { hx: b.rodStartH.hx, hy: b.rodStartH.hy, hz: b.rodStartH.hz };
+        state.bend = bendPct(state.rodStartH, headingNow());
+        b.x = state.x; b.y = state.y; b.z = state.z; b.rodProg = state.rodProg; b.bend = state.bend;
+        left = 0;
+      }
+    }
+  }
+
+  // AI locator for the driller seat: walks just ahead of the head.
+  function aiLocator(dt) {
+    const tx = state.x + state.hx * 1.1, ty = state.y + state.hy * 1.1;
+    const dx = tx - state.box.x, dy = ty - state.box.y, d = Math.hypot(dx, dy);
+    const sp = Math.min(d, 5.5 * dt);
+    if (d > 1e-4) { state.box.x += dx / d * sp; state.box.y += dy / d * sp; }
+  }
+
+  // ---- receiver model ----
+  function getReading() {
+    const bx = state.box.x, by = state.box.y;
+    const hl = Math.hypot(state.hx, state.hy) || 1;
+    const ax = state.hx / hl, ay = state.hy / hl;
+    const dx = bx - state.x, dy = by - state.y;
+    const fore = dx * ax + dy * ay;        // + : box is ahead of the head
+    const lat = dx * ay - dy * ax;         // + : box is right of the bore (line is to your left)
+    const z = Math.max(0.1, state.z);
+    const horiz = Math.hypot(dx, dy);
+    const r = Math.hypot(horiz, z + 0.3);
+    const inRange = horiz < 16 && state.mode !== "intro";
+    const signal = inRange ? Math.round(clamp(2600 / (r * r + 0.6), 0, 999)) : 0;
+    const depthValid = inRange && Math.abs(lat) < 1.1 && Math.abs(fore) < 1.4;
+    const depth = depthValid ? Math.sqrt(z * z + 0.55 * (lat * lat + fore * fore)) : null;
+    const pitch = -100 * state.hz / Math.max(1e-6, hl);
+    let roll = state.face, rolling = false;
+    if (state.seat === "driller") rolling = !!input.spin;
+    else if (state.loc) {
+      const E = state.loc.exec;
+      if (state.loc.phase === "push" && E) { if (E.steerLeft <= 1e-6) rolling = true; else roll = E.hour; }
+    }
+    const side = !inRange ? "?" : lat > 0.35 ? "L" : lat < -0.35 ? "R" : "C";
+    const rodsIn = Math.max(0, state.rodN - 1) + state.rodProg / ROD_LEN;
+    return {
+      signal, inRange, fore, lat, horiz, depthValid, depth, pitch, roll, rolling, side,
+      lock: inRange && horiz < LOCK_R, ballX: state.x - bx, ballY: state.y - by, axX: ax, axY: ay,
+      battery: Math.round(clamp(98 - state.time * 0.12, 6, 100)),
+      temp: Math.round(68 + Math.min(42, rodsIn * 2.6 + state.time * 0.04))
+    };
+  }
+
+  // ---- LOCATOR seat ----
+  const walk = { up: false, down: false, left: false, right: false, joy: null, target: null };
+
+  function moveBox(dt) {
+    let vx = (walk.right ? 1 : 0) - (walk.left ? 1 : 0);
+    let vy = (walk.up ? 1 : 0) - (walk.down ? 1 : 0);
+    if (vx || vy) { const m = Math.hypot(vx, vy); vx = vx / m * WALK; vy = vy / m * WALK; }
+    else if (walk.joy) { vx = walk.joy.x * WALK; vy = walk.joy.y * WALK; }
+    else if (walk.target) {
+      const dx = walk.target.x - state.box.x, dy = walk.target.y - state.box.y, d = Math.hypot(dx, dy);
+      if (d > 0.04) { const sp = Math.min(WALK, d / Math.max(dt, 1e-3)); vx = dx / d * sp; vy = dy / d * sp; }
+      else walk.target = walk.target.hold ? walk.target : null;
+    }
+    if (!vx && !vy) return false;
+    const w = state.world;
+    state.box.x = clamp(state.box.x + vx * dt, 0.6, w.w - 0.6);
+    state.box.y = clamp(state.box.y + vy * dt, 0.6, w.h - 0.6);
+    return true;
+  }
+
+  function stepLocator(dt) {
+    state.time += dt;
+    const L = state.loc;
+    moveBox(dt);
+    // walking score: how far the box strays from the bore (plan or actual head path)
+    const dev = Math.min(distToPolyline(state.plan.pts, state.box.x, state.box.y), Math.hypot(state.box.x - state.x, state.box.y - state.y));
+    L.walkDevSum += Math.min(dev, 8) * dt; L.walkT += dt;
+    if (L.phase === "push") {
+      execStep(dt);
+      if (state.mode !== "play") return;
+      if (Math.hypot(state.box.x - state.x, state.box.y - state.y) > 3.5) {
+        L.driftT += dt;
+        if (L.driftT > 3 && !state.coachSeen.drift) { coachOnce("drift", {}); return; }
+      } else L.driftT = Math.max(0, L.driftT - dt);
+    } else if (L.phase === "addrod") {
+      drillOn(false);
+      L.t -= dt;
+      if (L.t <= 0) { L.phase = "call"; radio("Driller: \"Rod " + state.rodN + " is on. Where am I? Give me a call.\"", true); }
+    } else drillOn(false);
+    updateHud();
+  }
+
+  function sendCall() {
+    const L = state.loc;
+    if (state.seat !== "locator" || state.mode !== "play") return false;
+    if (L.phase !== "call") { radio("Driller: \"Hang on, still pushing this rod.\"", true); return false; }
+    const d = Math.hypot(state.box.x - state.x, state.box.y - state.y);
+    if (d > LOCK_R) {
+      L.lost++; L.pen.lost += 150;
+      stamp("LOST THE HEAD", "#f0c040", 900);
+      radio("Driller: \"You sure you're over it? I'm not steering off a guess.\"", true);
+      showCoach("lost", { d: d.toFixed(1) }, L.lost >= 3 ? () => endLose("lost") : null);
+      updateHud();
+      return false;
+    }
+    // score the depth read for this rod (only the latest read before the call counts)
+    if (L.readThisRod) {
+      const e = L.readThisRod.err;
+      L.pts.depth += e < 0.25 ? 60 : e < 0.6 ? 30 : e < 1.0 ? 0 : -20;
+    } else L.pen.noRead += 15;
+    const hour = state.face, steer = L.steer;
+    L.calls.push({ hour, steer, rod: state.rodN });
+    L.exec = { hour, steer, steerLeft: steer, trav: 0, acc: 0, peak: 0, snap: snapshot(), trailLen: state.trail.length };
+    L.phase = "push";
+    L.driftT = 0;
+    radio(steer === 0
+      ? "Driller: \"Copy, rotating rod " + state.rodN + " straight.\""
+      : "Driller: \"Copy — " + hour + " o'clock, " + steer + " feet, then rotate.\"", true);
+    sfxRod();
+    updateHud();
+    return true;
+  }
+
+  function rollBackRod() {
+    const L = state.loc;
+    if (L.exec) { restoreSnap(L.exec.snap); state.trail.length = Math.min(state.trail.length, Math.max(1, L.exec.trailLen)); }
+    L.exec = null; L.phase = "call"; L.readThisRod = null;
+    drillOn(false);
+  }
+
+  function execStep(dt) {
+    const L = state.loc, E = L.exec;
+    if (!E) { L.phase = "call"; return; }
+    drillOn(!muted);
+    E.acc += LOC_CRAWL * dt;
+    const n = Math.round(ROD_LEN / SIM_DL);
+    while (E.acc >= SIM_DL && E.trav < n * SIM_DL - 1e-6) {
+      E.acc -= SIM_DL;
+      const q = callSubstep({ x: state.x, y: state.y, z: state.z, dir: headingNow() }, state.rodStartH, E.hour, E.steerLeft);
+      E.steerLeft -= q.used;
+      E.trav += SIM_DL;
+      state.hx = q.dir.hx; state.hy = q.dir.hy; state.hz = q.dir.hz;
+      state.bend = q.bend; state.rodProg = E.trav;
+      E.peak = Math.max(E.peak, q.bend);
+      if (q.bend > state.peakBend) state.peakBend = q.bend;
+      if (q.bend > state.runPeakBend) state.runPeakBend = q.bend;
+      if (q.bend >= YELLOW_BEND && state.warnAt < YELLOW_BEND) { state.warnAt = YELLOW_BEND; sfxWarn(); }
+      if (q.bend >= RED_BEND && state.warnAt < RED_BEND) { state.warnAt = RED_BEND; sfxWarn(); }
+      if (q.bend >= SNAP_BEND) { state.x = q.x; state.y = q.y; state.z = q.z; applySnap(); return; }
+      const blk = blockedAt(state.world, state.lines, q.x, q.y, q.z, state.inlets);
+      if (blk === "breakout") { state.x = q.x; state.y = q.y; state.z = q.z; applyStrike(null, "breakout"); return; }
+      if (blk && blk.kind === "inlet") {
+        L.pen.jam += 50;
+        stamp(blk.hidden ? "BURIED BOX — PULLING BACK" : "INLET — PULLING BACK", "#e8d5c0", 1000);
+        noiseBurst(0.18, 0.12); beep(90, 0.2, "sawtooth", 0.06, 50); state.shake = 0.25;
+        const wasHidden = blk.hidden && !blk.found;
+        if (blk.hidden) blk.found = true;
+        rollBackRod();
+        radio("Driller: \"Hit something solid. Pulled back to the start of the rod — give me another call.\"", true);
+        if (wasHidden) showCoach("buried", {}); else coachOnce("inlet", {});
+        return;
+      }
+      if (blk && typeof blk === "object" && !blk.hit) { state.x = q.x; state.y = q.y; state.z = q.z; applyStrike(blk, "line"); return; }
+      if (blk && typeof blk === "string") {   // bounds / depth limit: stop the rod
+        rollBackRod();
+        radio("Driller: \"Can't go that way. Pulled back — new call.\"", true);
+        return;
+      }
+      state.x = q.x; state.y = q.y; state.z = q.z;
+      state.trail.push(snapshot());
+      if (reachedPit(state.target, state.x, state.y)) { rodScore(E); endWin(); return; }
+    }
+    if (E.trav >= n * SIM_DL - 1e-6) rodDone();
+  }
+
+  function rodScore(E) {
+    const L = state.loc;
+    if (E.peak <= SAFE_BEND + 0.05) { L.pts.rods += 40; L.happy++; }
+    else if (E.peak < RED_BEND) { L.pts.rods -= 40; L.stressed++; }
+    else { L.pts.rods -= 120; L.nearBreak++; }
+    L.boreDevs.push(distToPolyline(state.plan.pts, state.x, state.y));
+  }
+
+  function rodDone() {
+    const L = state.loc, E = L.exec;
+    rodScore(E);
+    const ctxv = { rod: state.rodN, bend: E.peak.toFixed(0), steer: E.steer };
+    state.rodN++;
+    beginRodAtCurrent();
+    state.warnAt = 0;
+    L.exec = null; L.readThisRod = null;
+    L.phase = "addrod"; L.t = ADD_ROD_S;
+    radio("Driller: \"Rod's down. Adding rod " + state.rodN + ".\"", true);
+    sfxRod();
+    if (E.peak >= RED_BEND) showCoach("red", ctxv);
+    else if (E.peak > SAFE_BEND + 0.05) coachOnce("badcall", ctxv);
+  }
+
+  function readDepth() {
+    if (state.seat !== "locator" || state.mode !== "play") return null;
+    const r = getReading();
+    if (!r.depthValid) { stamp("NO DEPTH — GET OVER IT", "#f0c040", 900); return null; }
+    const err = Math.abs(r.depth - state.z);
+    state.loc.readThisRod = { depth: r.depth, err };
+    state.loc.lastRead = r.depth;
+    state.loc.reads.push({ depth: r.depth, err, rod: state.rodN, y: state.box.y });
+    stamp("DEPTH " + fmtDepth(r.depth), "#8fe07a", 900);
+    beep(880, 0.05, "square", 0.04);
+    updateHud();
+    return r.depth;
+  }
+
+  /* ================= render ================= */
+  function resize() {
+    const r = wrap.getBoundingClientRect();
+    const dpr = Math.min(2.5, window.devicePixelRatio || 1);
+    const w = Math.max(200, Math.floor(r.width - 6));
+    const h = Math.max(220, Math.floor(r.height - 6));
+    canvas.style.width = w + "px"; canvas.style.height = h + "px";
+    canvas.width = Math.floor(w * dpr); canvas.height = Math.floor(h * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+  function hash(ix, iy) {
+    let n = ix * 374761393 + iy * 668265263;
+    n = (n ^ (n >> 13)) * 1274126177;
+    return ((n ^ (n >> 16)) >>> 0) / 4294967296;
+  }
+
+  function makeCam(s, cx, cy, gauge) {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const world = state.world || makeWorld(1);
+    const scx = (W - gauge) / 2, scy = H / 2;
+    const ox = scx - cx * s, oy = scy - (world.h - cy) * s;
+    return {
+      s, ox, oy, gauge, W, H, cx, cy,
+      X(x) { return ox + x * s; },
+      Y(y) { return oy + (world.h - y) * s; },
+      wx(px) { return (px - ox) / s; },
+      wy(py) { return world.h - (py - oy) / s; }
+    };
+  }
+  function camJob() {     // identical framing to the v4 game camera
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const world = state.world || makeWorld(1);
+    const gauge = 52, pad = 6;
+    const s = Math.min((W - pad * 2 - gauge) / world.w, (H - pad * 2) / world.h);
+    return makeCam(s, world.w / 2, world.h / 2, gauge);
+  }
+  function camera() { return camJob(); }
+  function camTrail() {   // driller's chase view: zoomed in, following the box
+    const j = camJob();
+    return makeCam(j.s * 2.6, state.box.x, state.box.y + 3.2, 0);
+  }
+  function lerpCam(a, b, k) {
+    return makeCam(a.s * Math.pow(b.s / a.s, k), lerp(a.cx, b.cx, k), lerp(a.cy, b.cy, k), lerp(a.gauge, b.gauge, k));
+  }
+  function zoomCam(c, px, py, f) {   // zoom toward world point (px,py), keeping it fixed on screen
+    return makeCam(c.s * f, px - (px - c.cx) / f, py - (py - c.cy) / f, c.gauge);
+  }
+  function viewCam(v) { return v === "trail" ? camTrail() : camJob(); }
+  function curCam() {
+    if (state.view === "rx") return viewCam(state.rxReturn);
+    if (state.viewT < 1 && state.viewFrom !== "rx" && state.view !== "rx") {
+      const e = smoothstep(state.viewT);
+      return lerpCam(viewCam(state.viewFrom), viewCam(state.view), e);
+    }
+    return viewCam(state.view);
+  }
+
+  function setView(v) {
+    if (!state.world || v === state.view) return;
+    if (v === "rx") state.rxReturn = state.view === "rx" ? state.rxReturn : state.view;
+    state.viewFrom = state.view;
+    state.view = v;
+    state.viewT = 0;
+    walk.joy = null; walk.target = null;
+    beep(v === "rx" ? 760 : 520, 0.05, "triangle", 0.035);
+  }
+
+  function draw() {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    ctx.clearRect(0, 0, W, H);
+    if (state.shake > 0) {
+      const m = state.shake * 6;
+      ctx.save();
+      ctx.translate((Math.random() - 0.5) * m, (Math.random() - 0.5) * m);
+    }
+    if (!state.world) { drawIdle(W, H); if (state.shake > 0) ctx.restore(); return; }
+
+    const from = state.viewFrom, to = state.view;
+    const e = smoothstep(state.viewT);
+    if (state.viewT >= 1 || from === to) {
+      if (to === "rx") drawRxFull(1, 1);
+      else { const c = viewCam(to); drawScene(c); drawHud(to, c, 1); }
+    } else if (from !== "rx" && to !== "rx") {
+      const c = lerpCam(viewCam(from), viewCam(to), e);
+      drawScene(c);
+      drawHud(from, c, 1 - e);
+      drawHud(to, c, e);
+    } else {
+      const base = from === "rx" ? to : from;
+      const k = to === "rx" ? e : 1 - e;
+      const bc = viewCam(base);
+      const zc = zoomCam(bc, state.box.x, state.box.y, lerp(1, 3.4, k));
+      drawScene(zc);
+      drawHud(base, zc, 1 - k);
+      drawRxFull(k, lerp(0.22, 1, k), { x: bc.X(state.box.x), y: bc.Y(state.box.y) });
+    }
+    if (state.flash > 0) {
+      ctx.fillStyle = state.flashColor;
+      ctx.globalAlpha = state.flash * 0.28;
+      ctx.fillRect(0, 0, W, H);
+      ctx.globalAlpha = 1;
+    }
+    if (state.shake > 0) ctx.restore();
+  }
+
+  function showHead() { return state.seat === "driller" || state.mode === "win" || state.mode === "lose"; }
+
+  function drawScene(cam) {
+    const w = state.world;
+    ctx.fillStyle = "#1e1712";
+    ctx.fillRect(0, 0, cam.W, cam.H);
+    // grass
+    ctx.fillStyle = "#2c3a24";
+    ctx.fillRect(cam.X(0), cam.Y(w.h), w.w * cam.s, w.h * cam.s);
+    ctx.save();
+    ctx.beginPath(); ctx.rect(cam.X(0), cam.Y(w.h), w.w * cam.s, w.h * cam.s); ctx.clip();
+    for (let i = 0; i < 80; i++) {
+      const hx = hash(i, 3), hy = hash(i, 9);
+      ctx.fillStyle = hx > 0.5 ? "rgba(70,96,50,0.35)" : "rgba(20,30,16,0.28)";
+      ctx.fillRect(cam.X(hx * w.w), cam.Y(hy * w.h), 0.9 * cam.s * 2, 0.5 * cam.s * 2);
+    }
+    ctx.restore();
+    drawWalk(cam, 0, w.walk0, w.w, w.street0);
+    drawWalk(cam, 0, w.street1, w.w, w.walk1);
+    const sx = cam.X(0), sy = cam.Y(w.street1), sw = w.w * cam.s, sh = (w.street1 - w.street0) * cam.s;
+    ctx.fillStyle = "#2a2c31";
+    ctx.fillRect(sx, sy, sw, sh);
+    for (let i = 0; i < 120; i++) {
+      const hx = hash(i, 21), hy = hash(i, 22);
+      ctx.fillStyle = hx > 0.55 ? "rgba(0,0,0,0.22)" : "rgba(255,255,255,0.04)";
+      ctx.fillRect(sx + hx * sw, sy + hy * sh, (2 + hx * 3) * cam.s / 11, 2 * cam.s / 11);
+    }
+    ctx.strokeStyle = "#d8d4c8";
+    ctx.lineWidth = Math.max(1.2, cam.s * 0.12);
+    ctx.beginPath();
+    ctx.moveTo(sx + 2, sy + 2); ctx.lineTo(sx + sw - 2, sy + 2);
+    ctx.moveTo(sx + 2, sy + sh - 2); ctx.lineTo(sx + sw - 2, sy + sh - 2);
+    ctx.stroke();
+    ctx.strokeStyle = "#c9a32a";
+    ctx.lineWidth = Math.max(1.4, cam.s * 0.14);
+    ctx.setLineDash([cam.s * 1.2, cam.s * 0.9]);
+    ctx.beginPath();
+    const midY = cam.Y((w.street0 + w.street1) / 2);
+    ctx.moveTo(sx + 6, midY); ctx.lineTo(sx + sw - 6, midY);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.save();
+    ctx.font = "bold " + Math.max(9, cam.s * 0.9) + "px Arial";
+    ctx.fillStyle = "rgba(210,200,170,0.16)";
+    ctx.textAlign = "center";
+    ctx.translate(cam.X(w.w * 0.14), cam.Y((w.street0 + w.street1) * 0.5));
+    ctx.rotate(-Math.PI / 2);
+    ctx.fillText("CALL 811", 0, 0);
+    ctx.restore();
+
+    for (const c of state.clues) drawClue(cam, c);
+    drawTarget(cam);
+    if (state.entryPit) drawPit(cam, state.entryPit, true);
+    drawPit(cam, state.target, false);
+    if (state.entryPit) drawRig(cam);
+    for (const c of state.cones) drawCone(cam, c.x, c.y);
+    for (const L of state.lines) if (!L.unmarked) drawMark(cam, L);
+    drawPlan(cam);
+    for (const I of state.inlets) {
+      if (I.hidden && !I.found) continue;
+      drawInlet(cam, I);
+      if (I.hidden) {
+        ctx.fillStyle = "#ffe566"; ctx.font = "bold " + Math.max(7, cam.s * 0.5) + "px Arial"; ctx.textAlign = "center";
+        ctx.fillText("OLD VAULT", cam.X(I.x), cam.Y(I.y) + I.d * cam.s / 2 + 10);
+      }
+    }
+    const ended = state.mode === "win" || state.mode === "lose";
+    for (const L of state.lines) {
+      if (L.hit || (L.revealed && state.potholeT > 0)) drawActual(cam, L, L.hit);
+      else if (L.revealed || ended) drawActualFaint(cam, L, ended && !L.revealed);
+    }
+    drawHoles(cam);
+    if (state.potholeT > 0) {
+      const px = cam.X(state.potholeX), py = cam.Y(state.potholeY);
+      ctx.beginPath();
+      ctx.arc(px, py, POTHOLE_R * cam.s, 0, Math.PI * 2);
+      ctx.strokeStyle = "rgba(143,224,122," + (0.25 + 0.5 * (state.potholeT / POTHOLE_T)) + ")";
+      ctx.lineWidth = 2; ctx.setLineDash([4, 4]); ctx.stroke(); ctx.setLineDash([]);
+    }
+    if (showHead()) drawTrail(cam);
+    else drawRodStub(cam);
+    for (const p of state.particles) {
+      if (!showHead()) continue;
+      ctx.globalAlpha = Math.max(0, p.life / 0.7);
+      ctx.fillStyle = p.color;
+      ctx.beginPath();
+      ctx.arc(cam.X(p.x), cam.Y(p.y), Math.max(1.2, p.r * cam.s), 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    if (state.mode === "intro") drawIntroRod(cam);
+    if (showHead()) drawHead(cam);
+    drawBox(cam);
+  }
+
+  function drawActualFaint(cam, L, debrief) {
+    ctx.save();
+    ctx.strokeStyle = L.color;
+    ctx.globalAlpha = debrief ? 0.5 : 0.6;
+    ctx.lineWidth = Math.max(2, L.r * 2 * cam.s);
+    ctx.setLineDash([cam.s * 0.8, cam.s * 0.5]);
+    ctx.beginPath(); ctx.moveTo(cam.X(L.ax), cam.Y(L.ay)); ctx.lineTo(cam.X(L.bx), cam.Y(L.by)); ctx.stroke();
+    ctx.setLineDash([]);
+    const tag = L.letter + " " + L.z.toFixed(1) + "′" + (L.unmarked ? " · NO PAINT" : L.wrongMark ? " · REAL" : "");
+    const tx = cam.X(L.kind === "main" ? Math.min(state.world.w - 4, L.ax + 5.5) : L.ax), ty = cam.Y(L.kind === "main" ? L.ay : (L.ay + L.by) / 2);
+    ctx.globalAlpha = 0.95;
+    ctx.font = "bold " + Math.max(8, cam.s * 0.6) + "px Arial";
+    ctx.textAlign = "center";
+    const tw = ctx.measureText(tag).width + 6;
+    ctx.fillStyle = "rgba(20,14,10,0.8)"; ctx.fillRect(tx - tw / 2, ty - 7, tw, 12);
+    ctx.fillStyle = L.color; ctx.fillText(tag, tx, ty + 3);
+    ctx.restore();
+  }
+
+  function drawRodStub(cam) {   // locator seat: you see rods going into the pit, not where they go
+    if (!state.entryPit) return;
+    const p = state.entryPit;
+    ctx.save();
+    ctx.strokeStyle = "#9aa3ac"; ctx.lineWidth = Math.max(2, 0.18 * cam.s); ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cam.X(p.x - 1.15), cam.Y(p.y - 0.55)); ctx.lineTo(cam.X(p.x), cam.Y(p.y + 0.6)); ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawPlan(cam) {
+    const pts = state.plan.pts;
+    if (!pts || pts.length < 2) return;
+    ctx.save();
+    ctx.strokeStyle = "rgba(245,245,240,0.62)";
+    ctx.lineWidth = Math.max(1.5, cam.s * 0.16);
+    ctx.setLineDash([cam.s * 0.7, cam.s * 0.6]);
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(cam.X(p.x), cam.Y(p.y)) : ctx.moveTo(cam.X(p.x), cam.Y(p.y)));
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.font = "bold " + Math.max(7, Math.min(11, cam.s * 0.5)) + "px Arial";
+    ctx.textAlign = "left";
+    for (const st of state.plan.stations) {
+      const x = cam.X(st.x), y = cam.Y(st.y);
+      ctx.fillStyle = "#f5f5f0";
+      ctx.beginPath(); ctx.arc(x, y, Math.max(2, cam.s * 0.16), 0, Math.PI * 2); ctx.fill();
+      const t = st.z.toFixed(1) + "′";
+      ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 3;
+      ctx.strokeText(t, x + 5, y + 3); ctx.fillText(t, x + 5, y + 3);
+    }
+    ctx.restore();
+  }
+
+  function drawClue(cam, c) {
+    ctx.save();
+    if (c.kind === "lid") {
+      const x = cam.X(c.x), y = cam.Y(c.y), r = Math.max(4, 0.55 * cam.s);
+      ctx.fillStyle = "#4a4a4c"; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#8a8a8c"; ctx.lineWidth = 1.2; ctx.stroke();
+      ctx.strokeStyle = "#2a2a2c"; ctx.beginPath(); ctx.arc(x, y, r * 0.62, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#b8b8b0"; ctx.font = "bold " + Math.max(6, r) + "px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(c.letter, x, y + 0.5);
+    } else if (c.kind === "patch") {
+      const x = cam.X(c.x - c.w / 2), y = cam.Y(c.y + c.d / 2), ww = c.w * cam.s, hh = c.d * cam.s;
+      ctx.fillStyle = "#1f2125"; ctx.fillRect(x, y, ww, hh);
+      ctx.strokeStyle = "rgba(160,160,150,0.45)"; ctx.lineWidth = 1; ctx.strokeRect(x, y, ww, hh);
+      ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.beginPath(); ctx.moveTo(x + 2, y + hh * 0.3); ctx.lineTo(x + ww - 2, y + hh * 0.36); ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawHoles(cam) {
+    for (const h of state.holes) {
+      const x = cam.X(h.x), y = cam.Y(h.y), r = Math.max(4, 0.7 * cam.s);
+      ctx.beginPath(); ctx.arc(x, y, r + 2, 0, Math.PI * 2); ctx.fillStyle = "#6b542e"; ctx.fill();
+      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fillStyle = "#1a120c"; ctx.fill();
+      const items = h.found.map(f => ({ t: f.letter + " " + f.z.toFixed(1) + "′", c: f.color }));
+      if (h.box) items.push({ t: "VAULT", c: "#ffe566" });
+      if (!items.length) items.push({ t: "clear", c: "#a89078" });
+      ctx.font = "bold " + Math.max(8, Math.min(11, cam.s * 0.55)) + "px Arial";
+      ctx.textAlign = "left";
+      items.forEach((it, i) => {
+        const tw = ctx.measureText(it.t).width + 6, ty = y - r - 4 - (items.length - 1 - i) * 12;
+        ctx.fillStyle = "rgba(20,14,10,0.85)"; ctx.fillRect(x + r - 2, ty - 9, tw, 12);
+        ctx.fillStyle = it.c; ctx.fillText(it.t, x + r + 1, ty);
+      });
+    }
+  }
+
+  function drawBox(cam) {
+    const x = cam.X(state.box.x), y = cam.Y(state.box.y);
+    const s = Math.max(9, Math.min(26, 0.85 * cam.s));
+    const R = state.seat === "locator" ? getReading() : null;
+    ctx.save();
+    // walker's shadow
+    ctx.fillStyle = "rgba(0,0,0,0.35)";
+    ctx.beginPath(); ctx.ellipse(x + 2, y + s * 0.9, s * 0.8, s * 0.35, 0, 0, Math.PI * 2); ctx.fill();
+    if (R && R.lock) {
+      ctx.strokeStyle = "rgba(143,224,122," + (0.45 + 0.35 * Math.sin(performance.now() / 160)) + ")";
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.arc(x, y, s * 1.2, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.fillStyle = "#e8742a";
+    roundRect(x - s * 0.55, y - s * 0.75, s * 1.1, s * 1.5, s * 0.22); ctx.fill();
+    ctx.strokeStyle = "#4a2a10"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = "#a9b89a";
+    ctx.fillRect(x - s * 0.36, y - s * 0.55, s * 0.72, s * 0.5);
+    ctx.fillStyle = "#2e3a46";
+    ctx.fillRect(x - s * 0.3, y + s * 0.15, s * 0.6, s * 0.4);
+    ctx.fillStyle = "#ffe566"; ctx.font = "bold 8px Arial"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 3;
+    const lbl = state.seat === "locator" ? "BOX · tap" : "LOCATOR · tap";
+    ctx.strokeText(lbl, x, y + s * 0.75 + 10); ctx.fillText(lbl, x, y + s * 0.75 + 10);
+    ctx.restore();
+  }
+  function roundRect(x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y); ctx.lineTo(x + w - r, y); ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r); ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h); ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r); ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  /* ---------- HUD per view ---------- */
+  function drawHud(view, cam, alpha) {
+    if (alpha <= 0.01) return;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (view === "job") {
+      drawGauge(cam);
+      drawStress(cam);
+      drawFaceDial(cam);
+      ctx.globalAlpha = alpha;
+      ctx.font = "bold 11px Arial"; ctx.fillStyle = "rgba(232,213,192,0.85)"; ctx.textAlign = "left";
+      ctx.fillText(state.job.name, cam.ox + 4, 14);
+      if (state.seat === "locator") drawRxChip(cam);
+      drawRigTag(cam);
+    } else if (view === "trail") {
+      const jc = camJob();          // stress card + dial stay docked where they sit in the job view
+      drawStress(jc);
+      drawFaceDial(jc);
+      ctx.globalAlpha = alpha;
+      const pw = Math.min(176, cam.W * 0.48), ph = pw * 0.74;
+      const px = 6, py = 22;
+      ctx.fillStyle = "rgba(20,16,12,0.92)"; roundRect(px - 3, py - 16, pw + 6, ph + 20, 8); ctx.fill();
+      ctx.strokeStyle = "#c4783a"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = "#e8a05c"; ctx.font = "bold 9px Arial"; ctx.textAlign = "left";
+      ctx.fillText("RIG REMOTE — what the locator sees", px + 2, py - 5);
+      drawLCD(px, py, pw, ph, getReading(), true);
+      drawChip(cam.W - 74, 6, 68, 22, "◀ JOB VIEW");
+    }
+    ctx.restore();
+  }
+  function drawChip(x, y, w, h, text) {
+    ctx.fillStyle = "rgba(20,16,12,0.88)"; roundRect(x, y, w, h, 6); ctx.fill();
+    ctx.strokeStyle = "#c4783a"; ctx.lineWidth = 1.2; ctx.stroke();
+    ctx.fillStyle = "#e8d5c0"; ctx.font = "bold 10px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(text, x + w / 2, y + h / 2 + 0.5); ctx.textBaseline = "alphabetic";
+  }
+  function trailChipRect(cam) { return { x: cam.W - 74, y: 6, w: 68, h: 22 }; }
+  function drawRigTag(cam) {
+    if (!state.entryPit) return;
+    const x = cam.X(state.entryPit.x - 2.55), y = cam.Y(state.entryPit.y - 0.15) + 24;
+    ctx.fillStyle = "#e8d5c0"; ctx.font = "bold 8px Arial"; ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 3;
+    ctx.strokeText("RIG · tap", x, y); ctx.fillText("RIG · tap", x, y);
+  }
+  function rigRect(cam) {
+    const x = cam.X(state.entryPit.x - 2.55), y = cam.Y(state.entryPit.y - 0.15);
+    return { x: x - 26, y: y - 16, w: 52, h: 44 };
+  }
+
+  function rxChipLayout(cam) {
+    const w = 104, h = 40;
+    let x = cam.ox + 2, y = 20;
+    const exit = pitScreenBox(cam, state.target, 16);
+    const box = { x, y, w, h };
+    if (exit && rectsOverlap(box, exit)) y = exit.y + exit.h + 4;
+    return { x, y, w, h };
+  }
+  function drawRxChip(cam) {
+    const R = getReading(), C = rxChipLayout(cam);
+    ctx.fillStyle = "rgba(16,24,15,0.9)"; roundRect(C.x, C.y, C.w, C.h, 6); ctx.fill();
+    ctx.strokeStyle = R.lock ? "#8fe07a" : "#4a6a42"; ctx.lineWidth = 1.3; ctx.stroke();
+    ctx.font = "bold 9px Arial"; ctx.textAlign = "left"; ctx.fillStyle = "#8fe07a";
+    const side = R.side === "L" ? "◀ LINE" : R.side === "R" ? "LINE ▶" : R.side === "C" ? "ON LINE" : "NO SIG";
+    ctx.fillText("SIG " + String(R.signal).padStart(3, " ") + "  " + side, C.x + 5, C.y + 14);
+    ctx.fillText("D " + (R.depthValid ? fmtDepth(R.depth) : "---") + "  P " + (R.pitch >= 0 ? "+" : "") + R.pitch.toFixed(0) + "%", C.x + 5, C.y + 27);
+    ctx.fillStyle = "#a89078"; ctx.font = "7px Arial";
+    ctx.fillText(R.lock ? "LOCKED · tap box for screen" : "tap box for full screen", C.x + 5, C.y + 37);
+  }
+
+  /* ---------- the receiver (original generic walkover design) ---------- */
+  function drawRxFull(alpha, scale, anchor) {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(14,11,9," + (0.94 * alpha) + ")";
+    ctx.fillRect(0, 0, W, H);
+    const dw = Math.min(W * 0.92, H * 0.62), dh = dw * 1.5;
+    const cx = W / 2, cy = H / 2;
+    const ax = anchor ? anchor.x : cx, ay = anchor ? anchor.y : cy;
+    ctx.translate(lerp(ax, cx, scale > 0.999 ? 1 : (scale - 0.22) / 0.78), lerp(ay, cy, scale > 0.999 ? 1 : (scale - 0.22) / 0.78));
+    ctx.scale(scale, scale);
+    drawReceiverBody(-dw / 2, -dh / 2, dw, dh, getReading());
+    ctx.restore();
+    if (alpha > 0.9) {
+      ctx.save();
+      ctx.fillStyle = "#a89078"; ctx.font = "bold 10px Arial"; ctx.textAlign = "center";
+      ctx.fillText(state.seat === "locator" ? "Drag to walk · tap to return to the job" : "Tap to return to the job", W / 2, H - 8);
+      ctx.restore();
+    }
+  }
+
+  function drawReceiverBody(x, y, w, h, R) {
+    // handle
+    ctx.fillStyle = "#1f262d";
+    roundRect(x + w * 0.2, y, w * 0.6, h * 0.13, w * 0.06); ctx.fill();
+    ctx.fillStyle = "#0e1114";
+    roundRect(x + w * 0.29, y + h * 0.035, w * 0.42, h * 0.06, w * 0.03); ctx.fill();
+    // body
+    const by = y + h * 0.1, bh = h * 0.9;
+    const g = ctx.createLinearGradient(x, by, x + w, by);
+    g.addColorStop(0, "#26313b"); g.addColorStop(0.5, "#33414e"); g.addColorStop(1, "#222c35");
+    ctx.fillStyle = g; roundRect(x, by, w, bh, w * 0.09); ctx.fill();
+    ctx.strokeStyle = "#11171c"; ctx.lineWidth = 2; ctx.stroke();
+    // orange bumpers
+    ctx.fillStyle = "#e8742a";
+    roundRect(x - 3, by + bh * 0.05, w * 0.07, bh * 0.22, 6); ctx.fill();
+    roundRect(x + w * 0.93 + 3, by + bh * 0.05, w * 0.07, bh * 0.22, 6); ctx.fill();
+    roundRect(x - 3, by + bh * 0.72, w * 0.07, bh * 0.22, 6); ctx.fill();
+    roundRect(x + w * 0.93 + 3, by + bh * 0.72, w * 0.07, bh * 0.22, 6); ctx.fill();
+    // label
+    ctx.fillStyle = "#e8742a"; ctx.font = "bold " + Math.round(w * 0.05) + "px Arial"; ctx.textAlign = "left";
+    ctx.fillText("FIELD RX", x + w * 0.09, by + bh * 0.06);
+    ctx.fillStyle = "#8a98a6"; ctx.font = Math.round(w * 0.032) + "px Arial"; ctx.textAlign = "right";
+    ctx.fillText("WALKOVER RECEIVER", x + w * 0.91, by + bh * 0.06);
+    // screen bezel + LCD
+    const lx = x + w * 0.07, ly = by + bh * 0.09, lw = w * 0.86, lh = bh * 0.56;
+    ctx.fillStyle = "#0b0e10"; roundRect(lx - 6, ly - 6, lw + 12, lh + 12, 10); ctx.fill();
+    drawLCD(lx, ly, lw, lh, R, false);
+    // keypad
+    const ky = ly + lh + bh * 0.06;
+    const kr = w * 0.1;
+    ctx.fillStyle = "#e8742a";
+    ctx.beginPath(); ctx.arc(x + w * 0.5, ky + kr, kr, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#1a1410"; ctx.font = "bold " + Math.round(w * 0.04) + "px Arial"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("READ", x + w * 0.5, ky + kr);
+    ctx.fillStyle = "#4a5866";
+    for (const dx of [-0.27, 0.27]) {
+      roundRect(x + w * (0.5 + dx) - kr * 0.8, ky + kr * 0.4, kr * 1.6, kr * 1.2, 8); ctx.fill();
+    }
+    ctx.fillStyle = "#c8d0d8"; ctx.font = "bold " + Math.round(w * 0.045) + "px Arial";
+    ctx.fillText("◀", x + w * 0.23, ky + kr); ctx.fillText("▶", x + w * 0.77, ky + kr);
+    ctx.textBaseline = "alphabetic";
+    // grip ribs
+    ctx.strokeStyle = "rgba(0,0,0,0.35)"; ctx.lineWidth = 2;
+    for (let i = 0; i < 5; i++) {
+      const yy = by + bh * 0.88 + i * bh * 0.02;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.3, yy); ctx.lineTo(x + w * 0.7, yy); ctx.stroke();
+    }
+  }
+
+  function drawLCD(x, y, w, h, R, compact) {
+    const ink = "#17220f", dim = "rgba(23,34,15,0.35)";
+    const g = ctx.createLinearGradient(x, y, x, y + h);
+    g.addColorStop(0, "#b7c6a6"); g.addColorStop(1, "#9fb08e");
+    ctx.fillStyle = g; roundRect(x, y, w, h, 6); ctx.fill();
+    const S = Math.min(h, w * 0.8);
+    const f = (k) => Math.max(7, Math.round(S * k)) + "px Arial";
+    const fb = (k) => "bold " + f(k);
+    ctx.textBaseline = "alphabetic";
+    // top bar: battery, temp, signal
+    const tb = Math.max(14, S * 0.13);
+    ctx.fillStyle = ink; ctx.strokeStyle = ink; ctx.lineWidth = 1.2;
+    ctx.strokeRect(x + w * 0.03, y + tb * 0.3, w * 0.08, tb * 0.55);
+    ctx.fillRect(x + w * 0.11, y + tb * 0.45, w * 0.01, tb * 0.25);
+    ctx.fillRect(x + w * 0.035, y + tb * 0.35, w * 0.07 * R.battery / 100, tb * 0.45);
+    ctx.font = fb(0.075); ctx.textAlign = "left";
+    ctx.fillText(R.battery + "%", x + w * 0.135, y + tb * 0.85);
+    ctx.fillText(R.temp + "°F", x + w * 0.3, y + tb * 0.85);
+    ctx.textAlign = "right";
+    ctx.fillText((R.inRange ? String(R.signal) : "---"), x + w * 0.8, y + tb * 0.85);
+    const bars = R.signal > 600 ? 5 : R.signal > 300 ? 4 : R.signal > 120 ? 3 : R.signal > 40 ? 2 : R.signal > 5 ? 1 : 0;
+    for (let i = 0; i < 5; i++) {
+      ctx.fillStyle = i < bars ? ink : dim;
+      const bh2 = tb * (0.25 + i * 0.13);
+      ctx.fillRect(x + w * (0.83 + i * 0.03), y + tb * 0.85 - bh2, w * 0.02, bh2);
+    }
+    ctx.fillStyle = ink;
+    ctx.fillRect(x + w * 0.02, y + tb, w * 0.96, 1);
+
+    // layout bands: top bar | content | status bar
+    const sb = Math.max(12, S * 0.1);
+    const cy0 = y + tb, cy1 = y + h - sb, ch = cy1 - cy0;
+    // target / ball locator (left), with the L/R line readout under it
+    const lt = Math.max(10, S * 0.1);
+    const tr = Math.max(10, Math.min(w * 0.27, (ch - lt) / 2 - S * 0.03));
+    const tcx = x + w * 0.31, tcy = cy0 + S * 0.02 + (ch - lt) / 2;
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(tcx, tcy, tr, 0, Math.PI * 2); ctx.stroke();
+    ctx.lineWidth = 1;
+    ctx.strokeRect(tcx - tr * 0.22, tcy - tr * 0.22, tr * 0.44, tr * 0.44);
+    ctx.beginPath(); ctx.moveTo(tcx - tr, tcy); ctx.lineTo(tcx - tr * 0.3, tcy); ctx.moveTo(tcx + tr * 0.3, tcy); ctx.lineTo(tcx + tr, tcy);
+    ctx.moveTo(tcx, tcy - tr); ctx.lineTo(tcx, tcy - tr * 0.3); ctx.moveTo(tcx, tcy + tr * 0.3); ctx.lineTo(tcx, tcy + tr); ctx.stroke();
+    if (R.inRange) {
+      const sc = tr / 6;                              // 6 ft to the ring
+      let bx = R.ballX * sc, byy = -R.ballY * sc;
+      const m = Math.hypot(bx, byy);
+      if (m > tr * 0.92) { bx *= tr * 0.92 / m; byy *= tr * 0.92 / m; }
+      ctx.save();
+      ctx.beginPath(); ctx.arc(tcx, tcy, tr, 0, Math.PI * 2); ctx.clip();
+      ctx.strokeStyle = ink; ctx.lineWidth = 2; ctx.setLineDash([4, 3]);
+      ctx.beginPath();
+      ctx.moveTo(tcx + bx - R.axX * tr * 2, tcy + byy + R.axY * tr * 2);
+      ctx.lineTo(tcx + bx + R.axX * tr * 2, tcy + byy - R.axY * tr * 2);
+      ctx.stroke(); ctx.setLineDash([]);
+      ctx.restore();
+      ctx.fillStyle = ink;
+      ctx.beginPath(); ctx.arc(tcx + bx, tcy + byy, Math.max(4, tr * 0.13), 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.font = fb(0.07); ctx.textAlign = "center"; ctx.fillText("NO SIGNAL", tcx, tcy + 4);
+    }
+    ctx.font = fb(0.075); ctx.textAlign = "center"; ctx.fillStyle = ink;
+    const offTxt = R.inRange ? Math.abs(R.lat).toFixed(1) + "′" : "";
+    ctx.fillText(R.side === "L" ? "◀ LINE " + offTxt : R.side === "R" ? offTxt + " LINE ▶" : R.side === "C" ? "ON LINE" : "---", tcx, cy1 - S * 0.03);
+
+    // right column: roll clock, pitch, depth
+    const rx = x + w * 0.62, rw = w * 0.35;
+    const cr = Math.max(8, Math.min(rw * 0.34, ch * 0.16));
+    const ccx = rx + rw * 0.5, ccy = cy0 + cr + ch * 0.05;
+    ctx.strokeStyle = ink; ctx.lineWidth = 1.3;
+    ctx.beginPath(); ctx.arc(ccx, ccy, cr, 0, Math.PI * 2); ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const an = i / 12 * Math.PI * 2 - Math.PI / 2;
+      ctx.beginPath(); ctx.moveTo(ccx + Math.cos(an) * cr * 0.78, ccy + Math.sin(an) * cr * 0.78);
+      ctx.lineTo(ccx + Math.cos(an) * cr, ccy + Math.sin(an) * cr); ctx.stroke();
+    }
+    const ra = R.rolling ? performance.now() / 90 : ((R.roll % 12) / 12) * Math.PI * 2;
+    ctx.lineWidth = 2.4;
+    ctx.beginPath(); ctx.moveTo(ccx, ccy); ctx.lineTo(ccx + Math.sin(ra) * cr * 0.8, ccy - Math.cos(ra) * cr * 0.8); ctx.stroke();
+    ctx.font = fb(0.065); ctx.textAlign = "center";
+    const rollY = ccy + cr + S * 0.07;
+    ctx.fillText(R.rolling ? "ROT" : (R.roll + ":00"), ccx, rollY);
+    const top = rollY + S * 0.02, av = cy1 - top;
+    ctx.font = f(0.05); ctx.fillText("PITCH", ccx, top + av * 0.2);
+    ctx.font = fb(0.085); ctx.fillText((R.pitch >= 0 ? "+" : "") + R.pitch.toFixed(1) + "%", ccx, top + av * 0.44);
+    ctx.font = f(0.05); ctx.fillText("DEPTH", ccx, top + av * 0.66);
+    ctx.font = fb(0.1);
+    ctx.fillText(R.depthValid ? fmtDepth(R.depth) : "- - -", ccx, top + av * 0.95);
+    // status bar
+    ctx.fillRect(x + w * 0.02, cy1, w * 0.96, 1);
+    ctx.font = fb(0.055);
+    const lockTxt = R.lock ? "● LOCKED" : R.inRange ? "○ SEARCHING" : "○ NO SIGNAL";
+    const callTxt = (!compact && state.seat === "locator" && state.loc)
+      ? (state.loc.steer === 0 ? "CALL: ROTATE" : "CALL: " + state.face + ":00 · " + state.loc.steer + "′") : "";
+    const by = cy1 + sb * 0.72;
+    ctx.textAlign = "left"; ctx.fillText(lockTxt, x + w * 0.04, by);
+    if (callTxt) { ctx.textAlign = "right"; ctx.fillText(callTxt, x + w * 0.96, by); }
+  }
+
+  /* ---------- draw helpers (v4 engine) ---------- */
+  function drawWalk(cam, x0, y0, x1, y1) {
+    const X = cam.X(x0), Y = cam.Y(y1), W = (x1 - x0) * cam.s, H = (y1 - y0) * cam.s;
+    ctx.fillStyle = "#8b8680";
+    ctx.fillRect(X, Y, W, H);
+    ctx.strokeStyle = "rgba(60,56,52,0.35)";
+    ctx.lineWidth = 1;
+    const step = Math.max(10, cam.s * 2.2);
+    for (let x = X; x < X + W; x += step) {
+      ctx.beginPath(); ctx.moveTo(x, Y); ctx.lineTo(x, Y + H); ctx.stroke();
+    }
+  }
+
+  function drawPit(cam, pit, isStart) {
+    const x = cam.X(pit.x), y = cam.Y(pit.y);
+    const r = 1.7 * cam.s;
+    ctx.beginPath();
+    ctx.arc(x, y, r + 3, 0, Math.PI * 2);
+    ctx.fillStyle = "#6b542e";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = "#1a110c";
+    ctx.fill();
+    ctx.strokeStyle = isStart ? "#e8a05c" : "#8fe07a";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = isStart ? "#e8a05c" : "#8fe07a";
+    ctx.font = "bold " + Math.max(8, cam.s * 0.65) + "px Arial";
+    ctx.textAlign = "center";
+    if (isStart) ctx.fillText("PIT", x + r + 10, y - r + 6);
+    else ctx.fillText("TIE-IN", x, y - r - 4);
+  }
+
+
+  function drawRig(cam) {
+    const pit = state.entryPit;
+    const cx = cam.X(pit.x - 2.55);
+    const cy = cam.Y(pit.y - 0.15);
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.fillStyle = "#2a2420";
+    ctx.fillRect(-22, -10, 38, 7);
+    ctx.fillRect(-22, 8, 38, 7);
+    ctx.fillStyle = "#4a4036";
+    for (let i = 0; i < 5; i++) {
+      ctx.fillRect(-20 + i * 8, -10, 3, 7);
+      ctx.fillRect(-20 + i * 8, 8, 3, 7);
+    }
+    ctx.fillStyle = "#d4a017";
+    ctx.fillRect(-16, -8, 30, 16);
+    ctx.strokeStyle = "#7a5a10";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(-16, -8, 30, 16);
+    ctx.fillStyle = "#3a2a14";
+    ctx.fillRect(-14, -6, 11, 12);
+    ctx.fillStyle = "#7ec8e8";
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(-12, -4, 7, 8);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = "#6a6860";
+    ctx.fillRect(-20, 14, 4, 6);
+    ctx.fillRect(10, 14, 4, 6);
+    const boomAng = -0.72;
+    ctx.save();
+    ctx.translate(10, 0);
+    ctx.rotate(boomAng);
+    ctx.fillStyle = "#5a5e64";
+    ctx.fillRect(0, -4, 42, 8);
+    ctx.fillStyle = "#8a9098";
+    ctx.fillRect(2, -2.4, 38, 2);
+    ctx.fillRect(2, 0.4, 38, 2);
+    const car = 4 + 22 * (state.mode === "intro" ? state.rigCarriage : 0.15);
+    ctx.fillStyle = "#c4783a";
+    ctx.fillRect(car, -6, 12, 12);
+    ctx.fillStyle = "#2a2018";
+    ctx.fillRect(car + 3, -8, 6, 3);
+    ctx.fillStyle = "#b8b0a4";
+    ctx.fillRect(car - 10, -1.5, 10, 3);
+    ctx.restore();
+    if (state.mode === "intro" || state.mode === "play") {
+      const blink = (performance.now() / 280) % 1 < 0.45;
+      ctx.fillStyle = blink ? "#ff3030" : "#5a1010";
+      ctx.beginPath();
+      ctx.arc(-12, -9, 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#1a1410";
+    ctx.font = "bold 7px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("HDD", -1, 3);
+    ctx.restore();
+  }
+
+  function drawIntroRod(cam) {
+    if (!state.entryPit) return;
+    const pit = state.entryPit;
+    const bx = pit.x - 1.15, by = pit.y - 0.55;
+    ctx.save();
+    ctx.strokeStyle = "#9aa3ac";
+    ctx.lineWidth = Math.max(2, 0.18 * cam.s);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cam.X(bx), cam.Y(by));
+    ctx.lineTo(cam.X(state.x), cam.Y(state.y));
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawTrail(cam) {
+    if (state.trail.length < 2) return;
+    ctx.beginPath();
+    ctx.strokeStyle = "#4a3424";
+    ctx.lineWidth = Math.max(3, HEAD_R * 2.4 * cam.s);
+    ctx.lineCap = "round"; ctx.lineJoin = "round";
+    for (let i = 0; i < state.trail.length; i++) {
+      const p = state.trail[i];
+      i ? ctx.lineTo(cam.X(p.x), cam.Y(p.y)) : ctx.moveTo(cam.X(p.x), cam.Y(p.y));
+    }
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.strokeStyle = state.snapped ? "#a87840" : "#7a8a96";
+    ctx.lineWidth = Math.max(1.5, HEAD_R * 1.2 * cam.s);
+    for (let i = 0; i < state.trail.length; i++) {
+      const p = state.trail[i];
+      i ? ctx.lineTo(cam.X(p.x), cam.Y(p.y)) : ctx.moveTo(cam.X(p.x), cam.Y(p.y));
+    }
+    ctx.stroke();
+    let lastN = 1;
+    for (const p of state.trail) {
+      if (p.rodN !== lastN) {
+        lastN = p.rodN;
+        ctx.beginPath();
+        ctx.fillStyle = "#c8b49c";
+        ctx.arc(cam.X(p.x), cam.Y(p.y), Math.max(1.6, 0.16 * cam.s), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (state.snapped) {
+      ctx.beginPath();
+      ctx.strokeStyle = "#e07050";
+      ctx.lineWidth = 2;
+      const x = cam.X(state.x), y = cam.Y(state.y);
+      ctx.moveTo(x - 8, y - 8); ctx.lineTo(x + 8, y + 8);
+      ctx.moveTo(x + 8, y - 8); ctx.lineTo(x - 8, y + 8);
+      ctx.stroke();
+    }
+  }
+
+
+  function drawTarget(cam) {
+    const t = state.target;
+    const x = cam.X(t.x), y = cam.Y(Math.min(state.world.h - 0.2, t.y + 2.6));
+    if (t.type === "pedestal") {
+      ctx.fillStyle = "#2f6b3a";
+      ctx.fillRect(x - 9, y - 16, 18, 22);
+      ctx.strokeStyle = "#1a3a20";
+      ctx.strokeRect(x - 9, y - 16, 18, 22);
+      ctx.fillStyle = "#d8d4c0";
+      ctx.fillRect(x - 3, y - 4, 6, 8);
+      ctx.fillStyle = "#8fe07a";
+      ctx.font = "bold 8px Arial";
+      ctx.textAlign = "center";
+      ctx.fillText("PED", x, y - 20);
+    } else {
+      // little house
+      ctx.fillStyle = "#6a4a36";
+      ctx.fillRect(x - 14, y - 12, 28, 16);
+      ctx.fillStyle = "#8a3020";
+      ctx.beginPath();
+      ctx.moveTo(x - 16, y - 12);
+      ctx.lineTo(x, y - 26);
+      ctx.lineTo(x + 16, y - 12);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#d8c4a0";
+      ctx.fillRect(x - 4, y - 4, 7, 8);
+    }
+  }
+
+  function drawCone(cam, x, y) {
+    const X = cam.X(x), Y = cam.Y(y);
+    ctx.beginPath();
+    ctx.moveTo(X, Y - 10);
+    ctx.lineTo(X + 5, Y + 4);
+    ctx.lineTo(X - 5, Y + 4);
+    ctx.closePath();
+    ctx.fillStyle = "#ff6a1a";
+    ctx.fill();
+    ctx.fillStyle = "#f4f0e8";
+    ctx.fillRect(X - 3, Y - 2, 6, 2.5);
+  }
+
+  function drawInlet(cam, I) {
+    const x = cam.X(I.x), y = cam.Y(I.y);
+    const w = I.w * cam.s, d = I.d * cam.s;
+    ctx.save();
+    // concrete apron
+    ctx.fillStyle = "#9a927e";
+    ctx.fillRect(x - w / 2 - 3, y - d / 2 - 3, w + 6, d + 6);
+    ctx.fillStyle = "#b7ad96";
+    ctx.fillRect(x - w / 2, y - d / 2, w, d);
+    ctx.strokeStyle = "#6a6458";
+    ctx.lineWidth = 1.4;
+    ctx.strokeRect(x - w / 2, y - d / 2, w, d);
+    // curb lip on the sidewalk side of the box
+    const far = state.world && I.y >= (state.world.street0 + state.world.street1) / 2;
+    ctx.fillStyle = "#c8c0ae";
+    if (far) ctx.fillRect(x - w / 2 - 2, y - d / 2 - 5, w + 4, 5);
+    else ctx.fillRect(x - w / 2 - 2, y + d / 2, w + 4, 5);
+    // iron grate
+    const gx = x - w / 2 + 3, gy = y - d / 2 + 3, gw = w - 6, gd = d - 6;
+    ctx.fillStyle = "#2a2c31";
+    ctx.fillRect(gx, gy, gw, gd);
+    ctx.strokeStyle = "#4a4e54";
+    ctx.lineWidth = 1;
+    const slots = 5;
+    for (let i = 1; i < slots; i++) {
+      const sx = gx + (gw * i) / slots;
+      ctx.beginPath();
+      ctx.moveTo(sx, gy + 1);
+      ctx.lineTo(sx, gy + gd - 1);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "#8a9096";
+    ctx.strokeRect(gx, gy, gw, gd);
+    // short buried-outfall hint along the curb (still a structure tied to the visible box)
+    if (I.pipe) {
+      ctx.strokeStyle = "rgba(90,88,80,0.55)";
+      ctx.lineWidth = Math.max(2, I.pipe.r * 2 * cam.s);
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(cam.X(I.pipe.ax), cam.Y(I.pipe.ay));
+      ctx.lineTo(cam.X(I.pipe.bx), cam.Y(I.pipe.by));
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#e8d5c0";
+    ctx.font = "bold " + Math.max(7, cam.s * 0.55) + "px Arial";
+    ctx.textAlign = "center";
+    ctx.strokeStyle = "rgba(20,16,12,0.7)";
+    ctx.lineWidth = 3;
+    ctx.strokeText("INLET", x, y - d / 2 - 6);
+    ctx.fillText("INLET", x, y - d / 2 - 6);
+    ctx.restore();
+  }
+
+  function drawMark(cam, L) {
+    ctx.save();
+    // 2-foot tolerance zone around the mark (does not reveal the real line)
+    ctx.strokeStyle = L.color;
+    ctx.globalAlpha = 0.14;
+    ctx.lineWidth = Math.max(6, 4.0 * cam.s);
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(cam.X(L.mx1), cam.Y(L.my1));
+    ctx.lineTo(cam.X(L.mx2), cam.Y(L.my2));
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    ctx.strokeStyle = L.color;
+    ctx.globalAlpha = 0.82;
+    ctx.lineWidth = Math.max(3, 0.42 * cam.s);
+    ctx.lineCap = "round";
+    const steps = 18;
+    ctx.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const t = i / steps;
+      const x = lerp(L.mx1, L.mx2, t);
+      const y = lerp(L.my1, L.my2, t);
+      const wob = Math.sin(t * 14 + L.mx1 * 3) * 0.11 + Math.sin(t * 6 + L.my1) * 0.07;
+      const dx = L.mx2 - L.mx1, dy = L.my2 - L.my1;
+      const len = Math.hypot(dx, dy) || 1;
+      const px = x + (-dy / len) * wob, py = y + (dx / len) * wob;
+      i ? ctx.lineTo(cam.X(px), cam.Y(py)) : ctx.moveTo(cam.X(px), cam.Y(py));
+    }
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // letter near mid
+    const mx = lerp(L.mx1, L.mx2, 0.5), my = lerp(L.my1, L.my2, 0.5);
+    ctx.fillStyle = L.color;
+    ctx.font = "bold " + Math.max(9, cam.s * 0.75) + "px Arial";
+    ctx.textAlign = "center";
+    ctx.lineWidth = 3;
+    ctx.strokeStyle = "rgba(0,0,0,0.55)";
+    ctx.strokeText(L.letter, cam.X(mx) + 8, cam.Y(my) - 6);
+    ctx.fillText(L.letter, cam.X(mx) + 8, cam.Y(my) - 6);
+    // flags at ends
+    drawFlag(cam, L.mx1, L.my1, L.color);
+    drawFlag(cam, L.mx2, L.my2, L.color);
+    ctx.restore();
+  }
+
+  function drawFlag(cam, x, y, color) {
+    const X = cam.X(x), Y = cam.Y(y);
+    const wave = Math.sin(performance.now() / 280 + x) * 1.5;
+    ctx.strokeStyle = "#1a1410";
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(X, Y + 5);
+    ctx.lineTo(X, Y - 12);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(X, Y - 12);
+    ctx.lineTo(X + 9 + wave, Y - 8);
+    ctx.lineTo(X, Y - 4);
+    ctx.closePath();
+    ctx.fillStyle = color;
+    ctx.fill();
+    ctx.strokeStyle = "rgba(0,0,0,0.35)";
+    ctx.stroke();
+  }
+
+  function drawActual(cam, L, isHit) {
+    ctx.save();
+    ctx.strokeStyle = L.color;
+    ctx.globalAlpha = isHit ? 0.95 : 0.9;
+    ctx.lineWidth = Math.max(4, (L.r * 2 + 0.15) * cam.s);
+    ctx.lineCap = "round";
+    ctx.shadowColor = L.color;
+    ctx.shadowBlur = isHit ? 14 : 8;
+    ctx.beginPath();
+    ctx.moveTo(cam.X(L.ax), cam.Y(L.ay));
+    ctx.lineTo(cam.X(L.bx), cam.Y(L.by));
+    ctx.stroke();
+    ctx.shadowBlur = 0;
+    // depth tags at closest point to head or mid
+    const midX = (L.ax + L.bx) / 2, midY = (L.ay + L.by) / 2;
+    const tag = L.letter + " " + L.z.toFixed(1) + "′";
+    ctx.font = "bold " + Math.max(10, cam.s * 0.8) + "px Arial";
+    ctx.textAlign = "center";
+    const tx = cam.X(midX), ty = cam.Y(midY) + 12;
+    const tw = ctx.measureText(tag).width + 8;
+    ctx.fillStyle = "rgba(20,14,10,0.82)";
+    ctx.fillRect(tx - tw / 2, ty - 10, tw, 14);
+    ctx.fillStyle = L.color;
+    ctx.fillText(tag, tx, ty + 1);
+    ctx.restore();
+  }
+
+  function drawHead(cam) {
+    const x = cam.X(state.x), y = cam.Y(state.y);
+    const r = Math.max(5, HEAD_R * 2.1 * cam.s);
+    const screenAng = Math.atan2(-state.hy, state.hx);
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(screenAng + Math.PI / 2);
+    ctx.beginPath();
+    ctx.arc(1, 2, r, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(0,0,0,0.4)";
+    ctx.fill();
+    const g = ctx.createRadialGradient(-2, -2, 1, 0, 0, r);
+    g.addColorStop(0, "#e8d5c0");
+    g.addColorStop(0.5, "#b08a58");
+    g.addColorStop(1, "#5a3a18");
+    ctx.beginPath();
+    ctx.arc(0, 0, r, 0, Math.PI * 2);
+    ctx.fillStyle = g;
+    ctx.fill();
+    ctx.strokeStyle = state.bend >= RED_BEND ? "#e07050" : state.bend >= YELLOW_BEND ? "#f0c040" : "#ffe566";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+    ctx.fillStyle = "#2a2018";
+    ctx.beginPath();
+    ctx.moveTo(0, -r - 5);
+    ctx.lineTo(5, -r + 2);
+    ctx.lineTo(-5, -r + 2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+    ctx.fillStyle = "#ffe566";
+    ctx.font = "bold 8px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("HEAD", x, y + r + 10);
+  }
+
+  function drawGauge(cam) {
+    const gx = cam.W - 40, gy = 22, gh = cam.H - 36, gw = 16;
+    ctx.fillStyle = "rgba(20,16,12,0.82)";
+    ctx.fillRect(gx - 10, gy - 16, 48, gh + 28);
+    ctx.strokeStyle = "#c4783a";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(gx - 10, gy - 16, 48, gh + 28);
+    ctx.fillStyle = "#a89078";
+    ctx.font = "bold 8px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("DEPTH", gx + 8, gy - 5);
+    // track
+    ctx.fillStyle = "#2a211a";
+    ctx.fillRect(gx, gy, gw, gh);
+    const zToY = (z) => gy + (z / 8.7) * gh;
+    ctx.strokeStyle = "#6e5a46";
+    ctx.fillStyle = "#c8b49c";
+    ctx.font = "8px Arial";
+    ctx.textAlign = "left";
+    ctx.lineWidth = 1;
+    for (let ft = 0; ft <= 8; ft++) {
+      const y = zToY(ft);
+      ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx + gw, y); ctx.stroke();
+      ctx.fillText(ft + "′", gx + gw + 2, y + 3);
+    }
+    // surface warning
+    ctx.fillStyle = "rgba(224,112,80,0.25)";
+    ctx.fillRect(gx, gy, gw, zToY(0.45) - gy);
+
+    // revealed utilities as ticks
+    if (state.lines) {
+      for (const L of state.lines) {
+        if (!(L.hit || (L.revealed && state.potholeT > 0))) continue;
+        const d = segDist(state.x, state.y, L.ax, L.ay, L.bx, L.by);
+        if (d > POTHOLE_R && !L.hit) continue;
+        const y = zToY(L.z);
+        ctx.fillStyle = L.color;
+        ctx.fillRect(gx - 2, y - 2, gw + 4, 4);
+      }
+    }
+    // locator seat: your depth reads, no head marker (you have to find it)
+    if (state.started && state.seat === "locator" && state.loc) {
+      for (const r of state.loc.reads.slice(-6)) {
+        const y = zToY(r.depth);
+        ctx.fillStyle = "#f5f5f0";
+        ctx.fillRect(gx - 4, y - 1, gw + 8, 2);
+      }
+    }
+    // head marker
+    if (state.started && state.seat === "driller") {
+      const y = zToY(state.z);
+      ctx.fillStyle = "#ffe566";
+      ctx.beginPath();
+      ctx.moveTo(gx - 6, y);
+      ctx.lineTo(gx + gw + 2, y - 5);
+      ctx.lineTo(gx + gw + 2, y + 5);
+      ctx.closePath();
+      ctx.fill();
+    }
+  }
+
+
+  function pitScreenBox(cam, pit, labelExtra) {
+    if (!pit) return null;
+    const pad = 2.5 * cam.s + 14;
+    return {
+      x: cam.X(pit.x) - pad,
+      y: cam.Y(pit.y) - pad - (labelExtra || 0),
+      w: pad * 2,
+      h: pad * 2 + (labelExtra || 0) + 8
+    };
+  }
+
+  function dialLayout(cam) {
+    const entry = pitScreenBox(cam, state.entryPit, 8);
+    const exit = pitScreenBox(cam, state.target, 16);
+    const s = stressLayout(cam);
+    const stress = { x: s.x - 2, y: s.y - 13, w: s.boxW, h: s.boxH };
+    const minR = 32, maxR = 46;
+    function pack(cx, cy, r) {
+      return { cx, cy, r, x: cx - r - 2, y: cy - r - 12, w: r * 2 + 4, h: r * 2 + 16 };
+    }
+    function ov(a, b) {
+      if (!a || !b) return false;
+      return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+    }
+    function ok(d) {
+      if (d.x < 2 || d.y < 2 || d.x + d.w > cam.W - cam.gauge - 2 || d.y + d.h > cam.H - 2) return false;
+      if (ov(d, entry) || ov(d, exit) || ov(d, stress)) return false;
+      return true;
+    }
+    const candidates = [];
+    if (entry) {
+      const room = Math.max(0, entry.x - 8);
+      const r = Math.min(maxR, Math.max(minR, room / 2));
+      const cx = 6 + r;
+      const cy = entry.y + entry.h * 0.58;
+      candidates.push(pack(cx, cy, r));
+      candidates.push(pack(cx, cam.H - r - 10, r));
+      candidates.push(pack(cx, Math.max(r + 16, entry.y - r - 6), r));
+    }
+    candidates.push(pack(6 + 36, cam.H - 8 - 36, 36));
+    for (const d of candidates) if (ok(d)) return d;
+    return pack(4 + minR, cam.H - 4 - minR, minR);
+  }
+
+  function stressLayout(cam) {
+    // Compact card: the bend % sits in the title row so the bar can be narrower
+    // and tuck into the near-yard grass beside the rig, never over the exit pit.
+    const barH = 11;
+    const boxH = 40;
+    const padX = 6;
+    const gaugeLeft = cam.W - cam.gauge - 6;
+    const entry = pitScreenBox(cam, state.entryPit, 8);
+    const exit = pitScreenBox(cam, state.target, 16);
+    const grassY = state.entryPit
+      ? cam.Y(Math.max(0.2, state.entryPit.y - 2.4)) - 6
+      : cam.H - boxH - 8;
+
+    function pack(barW, x, y) {
+      const boxW = barW + padX * 2;
+      return { x, y, barW, barH, boxW, boxH, padX };
+    }
+    function cardBox(L) {
+      return { x: L.x - 2, y: L.y - 13, w: L.boxW, h: L.boxH };
+    }
+    function clearOf(L, rect) {
+      return !rect || !rectsOverlap(cardBox(L), rect);
+    }
+    function inCanvas(L) {
+      const b = cardBox(L);
+      return b.x >= 3 && b.x + b.w <= gaugeLeft + 2 && b.y >= 3 && b.y + b.h <= cam.H - 3;
+    }
+    function ok(L) {
+      return inCanvas(L) && clearOf(L, exit) && clearOf(L, entry);
+    }
+
+    const candidates = [];
+    // Prefer the open grass to the right of the entry pit when it fits.
+    if (state.entryPit && entry) {
+      const rightX = entry.x + entry.w + 3;
+      const maxW = Math.min(132, gaugeLeft - rightX - padX * 2 - 2);
+      if (maxW >= 78) {
+        const L = pack(maxW, rightX + 2, grassY);
+        L.y = clamp(L.y, 8, cam.H - boxH - 6);
+        candidates.push(L);
+      }
+      // Otherwise a compact card in the grass to the left of the rig.
+      const leftMax = entry.x - 5 - padX * 2;
+      if (leftMax >= 72) {
+        const barW = Math.min(118, leftMax);
+        const L = pack(barW, 6, grassY);
+        L.y = clamp(L.y, 8, cam.H - boxH - 6);
+        if (cardBox(L).x + cardBox(L).w > entry.x - 3) {
+          L.barW = Math.max(72, entry.x - 3 - L.x - padX * 2);
+          L.boxW = L.barW + padX * 2;
+        }
+        candidates.push(L);
+      }
+    }
+    // Fallbacks: bottom-left or bottom-right of the canvas, still clear of both pits.
+    for (const barW of [110, 92, 78]) {
+      candidates.push(pack(barW, 6, cam.H - boxH - 6));
+      candidates.push(pack(barW, Math.max(6, gaugeLeft - (barW + padX * 2) - 2), cam.H - boxH - 6));
+    }
+
+    for (const L of candidates) {
+      L.y = clamp(L.y, 8, cam.H - boxH - 6);
+      if (ok(L)) return L;
+    }
+    // Last resort: smallest card at the bottom-left, even if tight.
+    return pack(78, 4, cam.H - boxH - 4);
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
+  function drawStress(cam) {
+    const L = stressLayout(cam);
+    const x = L.x, y = L.y, w = L.barW, h = L.barH;
+    ctx.fillStyle = "rgba(20,16,12,0.88)";
+    ctx.fillRect(x - 2, y - 13, L.boxW, L.boxH);
+    ctx.strokeStyle = "#c4783a";
+    ctx.lineWidth = 1.2;
+    ctx.strokeRect(x - 2, y - 13, L.boxW, L.boxH);
+    ctx.fillStyle = "#a89078";
+    ctx.font = "bold 8px Arial";
+    ctx.textAlign = "left";
+    ctx.fillText("ROD STRESS", x, y - 3);
+    const maxP = 20;
+    ctx.fillStyle = "#2a211a";
+    ctx.fillRect(x, y + 2, w, h);
+    const xAt = (p) => x + (p / maxP) * w;
+    ctx.fillStyle = "rgba(143,224,122,0.35)";
+    ctx.fillRect(xAt(0), y + 2, xAt(SAFE_BEND) - xAt(0), h);
+    ctx.fillStyle = "rgba(240,192,64,0.4)";
+    ctx.fillRect(xAt(SAFE_BEND), y + 2, xAt(RED_BEND) - xAt(SAFE_BEND), h);
+    ctx.fillStyle = "rgba(224,112,80,0.45)";
+    ctx.fillRect(xAt(RED_BEND), y + 2, xAt(SNAP_BEND) - xAt(RED_BEND), h);
+    ctx.strokeStyle = "#e8d5c0";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(xAt(SAFE_BEND), y + 2);
+    ctx.lineTo(xAt(SAFE_BEND), y + 2 + h);
+    ctx.moveTo(xAt(SNAP_BEND), y + 2);
+    ctx.lineTo(xAt(SNAP_BEND), y + 2 + h);
+    ctx.stroke();
+    ctx.fillStyle = "#8a7a68";
+    ctx.font = "7px Arial";
+    ctx.textAlign = "center";
+    ctx.fillText("10%", xAt(SAFE_BEND), y + h + 12);
+    ctx.fillText("18%", xAt(SNAP_BEND), y + h + 12);
+    if (state.started) {
+      const p = clamp(state.bend, 0, maxP);
+      const px = xAt(p);
+      const col = state.bend >= RED_BEND ? "#e07050" : state.bend >= YELLOW_BEND ? "#f0c040" : "#8fe07a";
+      ctx.fillStyle = col;
+      ctx.beginPath();
+      ctx.moveTo(px, y);
+      ctx.lineTo(px + 5, y + 2 + h / 2);
+      ctx.lineTo(px, y + 4 + h);
+      ctx.lineTo(px - 5, y + 2 + h / 2);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = col;
+      ctx.font = "bold 9px Arial";
+      ctx.textAlign = "right";
+      ctx.fillText(state.bend.toFixed(0) + "%", x + w, y - 3);
+    }
+  }
+
+  function drawFaceDial(cam) {
+    const d = dialLayout(cam);
+    if (!d) return;
+    const cx = d.cx, cy = d.cy, r = d.r;
+    const spinning = state.seat === "locator" ? !!(state.loc && state.loc.steer === 0) : !!input.spin;
+    const hour = state.face || 12;
+    const faceAng = ((hour % 12) / 12) * Math.PI * 2; // 0 at 12, clockwise
+    const needleAng = spinning ? (state.seat === "locator" ? performance.now() / 260 : state.spinAng) : faceAng;
+
+    ctx.save();
+    // bezel
+    ctx.beginPath();
+    ctx.arc(cx, cy, r + 2.5, 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(20,16,12,0.9)";
+    ctx.fill();
+    ctx.strokeStyle = "#c4783a";
+    ctx.lineWidth = 1.6;
+    ctx.stroke();
+    // lcd face
+    ctx.beginPath();
+    ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+    ctx.fillStyle = "#10180f";
+    ctx.fill();
+    // active wedge
+    if (!spinning) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.arc(cx, cy, r - 3, faceAng - Math.PI / 12 - Math.PI / 2, faceAng + Math.PI / 12 - Math.PI / 2, false);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(143,224,122,0.22)";
+      ctx.fill();
+    }
+    // ticks + hour numbers at 12,3,6,9
+    for (let h = 0; h < 12; h++) {
+      const a = (h / 12) * Math.PI * 2 - Math.PI / 2;
+      const major = h % 3 === 0;
+      const r0 = r - (major ? 10 : 6);
+      const r1 = r - 3;
+      ctx.strokeStyle = major ? "#8fe07a" : "#4a6a42";
+      ctx.lineWidth = major ? 1.6 : 1;
+      ctx.beginPath();
+      ctx.moveTo(cx + Math.cos(a) * r0, cy + Math.sin(a) * r0);
+      ctx.lineTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#8fe07a";
+    ctx.font = "bold " + Math.max(8, Math.round(r * 0.22)) + "px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    const numR = r - 16;
+    ctx.fillText("12", cx, cy - numR);
+    ctx.fillText("3", cx + numR, cy);
+    ctx.fillText("6", cx, cy + numR);
+    ctx.fillText("9", cx - numR, cy);
+
+    // needle / bit-face pointer
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(needleAng);
+    ctx.fillStyle = spinning ? "#f0c040" : "#8fe07a";
+    ctx.beginPath();
+    ctx.moveTo(0, -(r - 8));
+    ctx.lineTo(4, 0);
+    ctx.lineTo(0, 6);
+    ctx.lineTo(-4, 0);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // center readout
+    ctx.beginPath();
+    ctx.arc(cx, cy, Math.max(11, r * 0.34), 0, Math.PI * 2);
+    ctx.fillStyle = "#0a120a";
+    ctx.fill();
+    ctx.strokeStyle = spinning ? "#f0c040" : "#8fe07a";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.fillStyle = spinning ? "#f0c040" : "#8fe07a";
+    ctx.font = "bold " + Math.max(10, Math.round(r * 0.36)) + "px Arial";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(spinning ? (state.seat === "locator" ? "ROT" : "SPIN") : String(hour), cx, cy + 0.5);
+
+    // caption
+    ctx.fillStyle = "#a89078";
+    ctx.font = "bold 8px Arial";
+    ctx.textBaseline = "alphabetic";
+    ctx.fillText(state.seat === "locator" ? "CALL" : "FACE", cx, cy - r - 4);
+    ctx.restore();
+  }
+
+
+  /* ================= input ================= */
+  const input = { bore: false, reverse: false, spin: false };
+  function bindHold(node, set) {
+    const on = (e) => { e.preventDefault(); set(true); };
+    const off = () => set(false);
+    node.addEventListener("pointerdown", on);
+    window.addEventListener("pointerup", off);
+    window.addEventListener("pointercancel", off);
+    node.addEventListener("pointerleave", (e) => { if (e.buttons === 0) set(false); });
+    node.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+  bindHold(el.bore, v => { input.bore = v; el.bore.classList.toggle("held", v); });
+  bindHold(el.spin, v => { input.spin = v; el.spin.classList.toggle("held", v); updateHud(); });
+  bindHold(el.pull, v => { input.reverse = v; el.pull.classList.toggle("held", v); });
+
+  function setFace(hour) {
+    const h = clampHour(hour);
+    if (state.face !== h) { state.face = h; beep(620, 0.03, "square", 0.03); }
+    updateHud();
+    return state.face;
+  }
+  function stepFace(dir) { return setFace(state.face + (dir < 0 ? -1 : 1)); }
+  function setSteer(v) {
+    if (!state.loc) return;
+    state.loc.steer = clamp(Math.round(v), 0, STEER_MAX);
+    updateLocPad();
+  }
+
+  function eventToCanvas(e) {
+    const r = canvas.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }
+  function inRect(p, r) { return r && p.x >= r.x && p.x <= r.x + r.w && p.y >= r.y && p.y <= r.y + r.h; }
+  function dialHit(p, cam) {
+    const d = dialLayout(camJob());
+    if (!d) return null;
+    return Math.hypot(p.x - d.cx, p.y - d.cy) <= d.r + 12 ? d : null;
+  }
+  function setFaceFromPoint(p, d) {
+    const dx = p.x - d.cx, dy = p.y - d.cy;
+    if (Math.hypot(dx, dy) < d.r * 0.18) return;
+    let ang = Math.atan2(dx, -dy);
+    if (ang < 0) ang += Math.PI * 2;
+    let hour = Math.round(ang / (Math.PI / 6)) % 12;
+    if (hour === 0) hour = 12;
+    setFace(hour);
+  }
+
+  let ptr = null;   // { id, kind, x0, y0, moved, dial }
+  canvas.addEventListener("pointerdown", (e) => {
+    if (state.mode === "intro") { skipIntro(); return; }
+    if (!state.world || (state.mode !== "play" && state.mode !== "win" && state.mode !== "lose")) return;
+    const p = eventToCanvas(e);
+    e.preventDefault();
+    canvas.setPointerCapture(e.pointerId);
+    ptr = { id: e.pointerId, kind: null, x0: p.x, y0: p.y, moved: false };
+    if (state.view === "rx") { ptr.kind = "rx"; return; }
+    if (state.viewT < 1) { ptr.kind = "none"; return; }
+    const cam = curCam();
+    if (state.view === "trail" && inRect(p, trailChipRect(cam))) { ptr.kind = "exitTrail"; return; }
+    const d = dialHit(p, cam);
+    if (d && state.mode === "play") { ptr.kind = "dial"; setFaceFromPoint(p, d); return; }
+    const bx = cam.X(state.box.x), by = cam.Y(state.box.y);
+    if (Math.hypot(p.x - bx, p.y - by) < Math.max(22, cam.s * 1.3)) { ptr.kind = "box"; return; }
+    if (state.view === "job" && state.entryPit && inRect(p, rigRect(cam))) { ptr.kind = "rig"; return; }
+    if (state.armed) { ptr.kind = "dig"; return; }
+    if (state.seat === "locator" && state.mode === "play") {
+      ptr.kind = "walk";
+      walk.target = { x: cam.wx(p.x), y: cam.wy(p.y), hold: true };
+      return;
+    }
+    ptr.kind = "none";
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const p = eventToCanvas(e);
+    if (Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > 10) ptr.moved = true;
+    const cam = curCam();
+    if (ptr.kind === "dial") { const d = dialLayout(camJob()); if (d) setFaceFromPoint(p, d); }
+    else if (ptr.kind === "walk") walk.target = { x: cam.wx(p.x), y: cam.wy(p.y), hold: true };
+    else if (ptr.kind === "box" && ptr.moved && state.seat === "locator" && state.mode === "play") {
+      ptr.kind = "walk"; walk.target = { x: cam.wx(p.x), y: cam.wy(p.y), hold: true };
+    } else if (ptr.kind === "rx" && ptr.moved && state.seat === "locator" && state.mode === "play") {
+      const dx = (p.x - ptr.x0) / 70, dy = -(p.y - ptr.y0) / 70;
+      const m = Math.hypot(dx, dy);
+      walk.joy = m > 1 ? { x: dx / m, y: dy / m } : { x: dx, y: dy };
+    }
+  });
+  function endPtr(e) {
+    if (!ptr || e.pointerId !== ptr.id) return;
+    const P = ptr; ptr = null;
+    const p = eventToCanvas(e);
+    const cam = curCam();
+    if (P.kind === "walk") { if (walk.target) walk.target.hold = false; return; }
+    if (P.kind === "rx") { walk.joy = null; if (!P.moved) setView(state.rxReturn || "job"); return; }
+    if (P.moved) return;
+    if (P.kind === "box") setView("rx");
+    else if (P.kind === "rig") setView("trail");
+    else if (P.kind === "exitTrail") setView("job");
+    else if (P.kind === "dig") digPothole(cam.wx(p.x), cam.wy(p.y));
+    else if (P.kind === "none" && state.view === "trail" && state.seat === "driller") setView("job");
+  }
+  canvas.addEventListener("pointerup", endPtr);
+  canvas.addEventListener("pointercancel", endPtr);
+  el.skip.addEventListener("click", (e) => { e.preventDefault(); skipIntro(); });
+
+  const isKey = (e, ...ks) => ks.includes(e.key);
+  window.addEventListener("keydown", (e) => {
+    if (el.coach.classList.contains("show")) {
+      if (isKey(e, "Enter", " ", "Escape")) { e.preventDefault(); closeCoach(); }
+      return;
+    }
+    if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].includes(e.key)) e.preventDefault();
+    if (state.mode === "intro" && isKey(e, " ", "Enter", "Escape")) { skipIntro(); return; }
+    if (!state.world) return;
+    if (isKey(e, "l", "L")) { setView(state.view === "rx" ? (state.rxReturn || "job") : "rx"); return; }
+    if (isKey(e, "t", "T")) { setView(state.view === "trail" ? "job" : "trail"); return; }
+    if (isKey(e, "Escape")) { setView("job"); return; }
+    if (isKey(e, "m", "M")) { toggleMute(); return; }
+    if (state.mode !== "play") return;
+    if (isKey(e, "p", "P")) {
+      const pt = state.seat === "locator" ? state.box : { x: state.x, y: state.y };
+      digPothole(pt.x, pt.y); return;
+    }
+    if (state.seat === "driller") {
+      if (isKey(e, " ", "Shift")) { input.bore = true; el.bore.classList.add("held"); }
+      if (isKey(e, "s", "S")) { input.spin = true; el.spin.classList.add("held"); updateHud(); }
+      if (isKey(e, "q", "Q", "ArrowLeft", "a", "A", "ArrowUp")) stepFace(-1);
+      if (isKey(e, "e", "E", "ArrowRight", "d", "D", "ArrowDown")) stepFace(1);
+      if (isKey(e, "z", "Z", "Control")) { input.reverse = true; el.pull.classList.add("held"); }
+    } else {
+      if (isKey(e, "ArrowUp", "w", "W")) walk.up = true;
+      if (isKey(e, "ArrowDown", "s", "S")) walk.down = true;
+      if (isKey(e, "ArrowLeft", "a", "A")) walk.left = true;
+      if (isKey(e, "ArrowRight", "d", "D")) walk.right = true;
+      if (isKey(e, "q", "Q")) stepFace(-1);
+      if (isKey(e, "e", "E")) stepFace(1);
+      if (isKey(e, "[", "-", "_")) setSteer(state.loc.steer - 1);
+      if (isKey(e, "]", "=", "+")) setSteer(state.loc.steer + 1);
+      if (isKey(e, "r", "R")) readDepth();
+      if (isKey(e, "Enter", " ")) sendCall();
+    }
+  });
+  window.addEventListener("keyup", (e) => {
+    if (isKey(e, " ", "Shift")) { input.bore = false; el.bore.classList.remove("held"); }
+    if (isKey(e, "s", "S")) { input.spin = false; el.spin.classList.remove("held"); updateHud(); }
+    if (isKey(e, "z", "Z", "Control")) { input.reverse = false; el.pull.classList.remove("held"); }
+    if (isKey(e, "ArrowUp", "w", "W")) walk.up = false;
+    if (isKey(e, "ArrowDown", "s", "S")) walk.down = false;
+    if (isKey(e, "ArrowLeft", "a", "A")) walk.left = false;
+    if (isKey(e, "ArrowRight", "d", "D")) walk.right = false;
+  });
+
+  /* ================= UI ================= */
+  function drawIdle(W, H) {
+    ctx.fillStyle = "#241c16"; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#e8a05c"; ctx.font = "bold 18px Arial"; ctx.textAlign = "center";
+    ctx.fillText("HDD Trainer", W / 2, H / 2 - 8);
+    ctx.fillStyle = "#a89078"; ctx.font = "12px Arial";
+    ctx.fillText("Pick a seat and a job", W / 2, H / 2 + 16);
+  }
+  function toggleMute() {
+    muted = !muted;
+    el.mute.textContent = muted ? "Muted" : "Sound";
+    if (muted) drillOn(false);
+  }
+  el.mute.addEventListener("click", toggleMute);
+  el.pothole.addEventListener("click", (e) => { e.preventDefault(); armPothole(); });
+  el.pothole2.addEventListener("click", (e) => { e.preventDefault(); armPothole(); });
+  el.steerDown.addEventListener("click", () => setSteer(state.loc.steer - 1));
+  el.steerUp.addEventListener("click", () => setSteer(state.loc.steer + 1));
+  el.read.addEventListener("click", () => readDepth());
+  el.call.addEventListener("click", () => sendCall());
+  $("coachOk").addEventListener("click", closeCoach);
+
+  let pickSeat = "driller", pickScen = 0;
+  function renderTitle() {
+    el.scenList.innerHTML = "";
+    SCENARIOS.forEach((sc, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "scen" + (sc.bad.length ? " bad" : "") + (i === pickScen ? " sel" : "");
+      b.innerHTML = "<b>" + (i + 1) + ". " + sc.name + "</b><small>" + sc.sub + "</small>";
+      b.addEventListener("click", () => { pickScen = i; renderTitle(); });
+      el.scenList.appendChild(b);
+    });
+    document.querySelectorAll(".seat").forEach(b => b.classList.toggle("sel", b.dataset.seat === pickSeat));
+  }
+  document.querySelectorAll(".seat").forEach(b => b.addEventListener("click", () => { pickSeat = b.dataset.seat; renderTitle(); }));
+  function showTitle() {
+    drillOn(false);
+    state.mode = "title";
+    el.end.classList.remove("show"); el.coach.classList.remove("show"); el.how.classList.remove("show");
+    pickSeat = state.seat || pickSeat;
+    pickScen = state.started ? state.scenIdx : pickScen;
+    renderTitle();
+    el.title.classList.add("show");
+  }
+  $("menuBtn").addEventListener("click", showTitle);
+
+  $("newJob").addEventListener("click", () => {
+    if (!state.started) return;
+    startGame(state.seat, state.scenIdx, (Math.random() * 1e9) | 0);
+  });
+  $("startBtn").addEventListener("click", () => startGame(pickSeat, pickScen, defaultSeed()));
+  $("howBtn").addEventListener("click", () => { el.title.classList.remove("show"); el.how.classList.add("show"); });
+  $("howBack").addEventListener("click", () => {
+    el.how.classList.remove("show");
+    if (state.mode === "title") el.title.classList.add("show");
+  });
+  el.endPrimary.addEventListener("click", () => {
+    el.end.classList.remove("show");
+    if (state.mode === "win") {
+      if (state.scenIdx < SCENARIOS.length - 1) startGame(state.seat, state.scenIdx + 1, (Math.random() * 1e9) | 0);
+      else showTitle();
+      return;
+    }
+    startGame(state.seat, state.scenIdx, state.seed);
+  });
+  el.endSecondary.addEventListener("click", () => {
+    el.end.classList.remove("show");
+    if (state.mode === "win") { startGame(state.seat, state.scenIdx, state.seed); return; }
+    showTitle();
+  });
+
+  function defaultSeed() {
+    const q = new URLSearchParams(location.search);
+    if (q.get("seed")) return Number(q.get("seed")) || 1;
+    return (Math.random() * 1e9) | 0;
+  }
+  function startGame(seat, scenIdx, seed, opts) {
+    ensureAudio();
+    resetRun(seat === "locator" ? "locator" : "driller", clamp(scenIdx | 0, 0, SCENARIOS.length - 1), seed >>> 0, opts || {});
+  }
+
+  /* ================= loop ================= */
+  let lastTs = 0;
+  function tick(ts) {
+    requestAnimationFrame(tick);
+    const dt = Math.min(0.04, (ts - (lastTs || ts)) / 1000) * (state.seat === "locator" ? (window.__HDD__ && window.__HDD__.timeScale || 1) : 1);
+    lastTs = ts;
+    if (stampT && ts > stampT) { el.fx.classList.remove("show"); stampT = 0; }
+    if (state.mode === "intro") { stepIntro(dt); drillOn(!muted); }
+    else if (state.mode === "play") { if (state.seat === "locator") stepLocator(dt); else stepDriller(dt); }
+    else drillOn(false);
+    if (state.viewT < 1) state.viewT = Math.min(1, state.viewT + dt / 0.45);
+    if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.2);
+    if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.8);
+    if (state.potholeT > 0) state.potholeT = Math.max(0, state.potholeT - dt);
+    if (state.jamT > 0) state.jamT = Math.max(0, state.jamT - dt);
+    for (let i = state.particles.length - 1; i >= 0; i--) {
+      const p = state.particles[i];
+      p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vx *= 0.92; p.vy *= 0.92;
+      if (p.life <= 0) state.particles.splice(i, 1);
+    }
+    draw();
+  }
+
+  /* ================= test hooks ================= */
+  function layoutInfo() {
+    const cam = camJob();
+    const s = stressLayout(cam);
+    const stress = { x: s.x - 2, y: s.y - 13, w: s.boxW, h: s.boxH };
+    const d = dialLayout(cam);
+    const dial = { x: d.x, y: d.y, w: d.w, h: d.h };
+    const exitPit = pitScreenBox(cam, state.target, 16);
+    const entryPit = pitScreenBox(cam, state.entryPit, 8);
+    const chip = state.seat === "locator" ? rxChipLayout(cam) : null;
+    ctx.font = "bold 11px Arial";
+    const job = { x: cam.ox + 4, y: 4, w: ctx.measureText(state.job.name).width, h: 14 };
+    const ov = (a, b) => !!(a && b && rectsOverlap(a, b));
+    return { viewport: { w: cam.W, h: cam.H }, stress, dial, chip, exitPit, entryPit, job,
+      overlaps: { stressExit: ov(stress, exitPit), dialExit: ov(dial, exitPit), dialEntry: ov(dial, entryPit),
+        stressEntry: ov(stress, entryPit), chipExit: ov(chip, exitPit), jobExit: ov(job, exitPit), chipDial: ov(chip, dial) } };
+  }
+  window.__HDD__ = {
+    version: VERSION,
+    scenarios: SCENARIOS.map(s => s.name),
+    start(seat, scen, seed, opts) { startGame(seat, scen || 0, seed == null ? 811117 : seed, opts || { skipIntro: true }); },
+    state() {
+      return {
+        mode: state.mode, seat: state.seat, scen: state.scenIdx, view: state.view, viewT: state.viewT,
+        x: state.x, y: state.y, z: state.z, hx: state.hx, hy: state.hy, hz: state.hz,
+        rodN: state.rodN, bend: state.bend, runPeakBend: state.runPeakBend, strikes: state.strikes, face: state.face,
+        box: { x: state.box.x, y: state.box.y }, potholesLeft: state.potholesLeft, found: state.found,
+        target: state.target, start: state.start, solvable: state.solvable, planHitsHazard: state.planHitsHazard,
+        lastCoach: state.lastCoach, coachOpen: el.coach.classList.contains("show"),
+        loc: state.loc ? { phase: state.loc.phase, steer: state.loc.steer, lost: state.loc.lost, reads: state.loc.reads.length,
+          calls: state.loc.calls.length, happy: state.loc.happy, stressed: state.loc.stressed, score: locScore(state.mode === "win").total } : null,
+        truthCalls: state.truth ? state.truth.calls : [], planCalls: state.plan.calls,
+        hazards: state.lines.filter(L => L.hazard).map(L => ({ hazard: L.hazard, label: L.label, z: L.z, ax: L.ax, ay: L.ay, revealed: L.revealed }))
+          .concat(state.inlets.filter(I => I.hazard).map(I => ({ hazard: I.hazard, x: I.x, y: I.y, found: I.found })))
+      };
+    },
+    reading: () => getReading(),
+    layout: layoutInfo,
+    view(v) { setView(v); },
+    setBox(x, y) { state.box.x = x; state.box.y = y; },
+    boxOverHead() { state.box.x = state.x; state.box.y = state.y; },
+    setFace(h) { return setFace(h); },
+    setSteer(v) { setSteer(v); },
+    readDepth, sendCall, closeCoach,
+    dig(x, y) { return digPothole(x, y); },
+    setInput(m) { Object.assign(input, m || {}); },
+    coachDemo(key, c) { showCoach(key, c || { label: "gas", z: "2.4", off: "4.6", rod: 3, bend: "16", steer: 8, d: "6.2" }); },
+    solve(scen, seed) {
+      const t0 = performance.now();
+      const S = buildScenario(scen, seed);
+      const env = { world: S.B.world, lines: S.B.lines, inlets: S.B.inlets, target: S.B.target };
+      // replay the truth calls through the same rod-call physics the AI driller uses
+      let s = { x: S.start.x, y: S.start.y, z: S.start.z, dir: S.start.dir }, reached = false, peak = 0;
+      for (const c of S.truth.calls) {
+        const r = simCall(env, s, c.hour, c.steer, null);
+        peak = Math.max(peak, r.peak);
+        if (r.reached) { reached = true; break; }
+        if (r.hit || r.snap) break;
+        s = { x: r.x, y: r.y, z: r.z, dir: r.dir };
+      }
+      return { name: S.sc.name, seed: S.seed, tries: S.tries, ok: S.truth.ok, rods: S.truth.rods, replayReached: reached,
+        peakBend: peak, planHitsHazard: S.planHitsHazard, bad: S.sc.bad, nodes: S.truth.nodes, ms: Math.round(performance.now() - t0),
+        hazards: S.B.lines.filter(L => L.hazard).length + S.B.inlets.filter(I => I.hazard).length };
+    }
+  };
+
+  window.addEventListener("resize", resize);
+  resize();
+  renderTitle();
+  requestAnimationFrame(tick);
+  const q0 = new URLSearchParams(location.search);
+  if (q0.get("autostart") === "1") {
+    startGame(q0.get("seat") || "driller", Number(q0.get("job") || 1) - 1, Number(q0.get("seed")) || 811117, { skipIntro: q0.get("skipIntro") === "1" });
+  }
+
+})();
+</script>
+</body>
+</html>
