@@ -25,7 +25,10 @@ The white dashed plan is drawn from the paint. On bad-day jobs the paint is wron
 ## Views
 
 - Tap the **box** to zoom into the full-screen receiver. Tap again to zoom back out.
-- Tap the **rig** for trail mode: the driller's view following the box, with a rig remote display.
+- Tap the **rig** to zoom into **RIGVIEW**, the drill-side display (original design, not affiliated with any locator maker):
+  - **HOME**: roll dial, pitch with history, depth (turns blue when fresh) and predicted depth, target steering, and the rod/call card. In the driller seat tap the roll dial to set the face and it suggests the steer to the target. In the locator seat it shows your latest call and what the driller is doing.
+  - **PLOT**: the bore profile (depth vs distance) with the paint plan, potholed utilities and the target, plus the rod-by-rod log (rod, pitch, depth, distance, time or call).
+  - **TRAIL**: the driller's chase view following the box, with the receiver remote. A RIGVIEW chip there brings the display back.
 
 ## Coach
 
@@ -35,8 +38,12 @@ After a strike, a snap, a stressed rod, a lost head or a jam, a short card expla
 
 | Seat | Keys |
 | --- | --- |
-| Any | L receiver · T trail · Esc job view · P pothole · M mute |
+| Any | L receiver · V RIGVIEW (1 home, 2 plot) · T trail · Esc job view · P pothole · M mute |
 | Driller | Q/E or ←/→ face · Space bore · S spin · Z pull back |
 | Locator | WASD/arrows walk · Q/E call face · [ ] steer length · R read depth · Enter send call |
 
 The receiver is an original, generic design. It is not affiliated with any locator maker.
+
+## Inlets (v2)
+
+The collision box for an inlet is now the drawn box (grate and frame) pulled in about 2 inches, with no extra padding for the head. In v1 it was padded by the head radius on every side and the buried outfall pipe reached 2.2 ft either side, so inlets played about twice as wide as they looked. The outfall stub is drawn at its real size and sits under the box. Hold the hit box overlay with `__HDD__.hitbox(true)` in the console.

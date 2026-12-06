@@ -6,9 +6,9 @@
 <meta name="theme-color" content="#1a1410">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="trainer-version" content="1">
+<meta name="trainer-version" content="2">
 <meta name="description" content="HDD Trainer: directional drilling practice — driller and locator seats.">
-<title>HDD Trainer v1</title>
+<title>HDD Trainer v2</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%231a1410'/%3E%3Cpolygon points='16,4 22,28 16,24 10,28' fill='%23e8a05c'/%3E%3C/svg%3E">
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
@@ -201,7 +201,7 @@
 </head>
 <body class="seat-driller">
   <header>
-    <h1>HDD Trainer <span class="ver">v1</span> <span class="seat-tag" id="seatTag">DRILLER</span></h1>
+    <h1>HDD Trainer <span class="ver">v2</span> <span class="seat-tag" id="seatTag">DRILLER</span></h1>
     <div class="stats">
       <div>Job <b id="level">1</b></div>
       <div>Time <b id="timer">0:00</b></div>
@@ -247,7 +247,7 @@
 
   <div class="overlay show" id="titleOverlay">
     <div class="card wide" id="titleCard">
-      <h2>HDD Trainer <span class="ver">v1</span></h2>
+      <h2>HDD Trainer <span class="ver">v2</span></h2>
       <p>Directional drilling practice for the crew. Same rods, same 10% rating, same paint — pick a seat.</p>
       <div class="seats">
         <button type="button" class="seat sel" data-seat="driller"><b>DRILLER</b><small>Run the rig. Set the clock face and push rod.</small></button>
@@ -268,7 +268,7 @@
         <b style="color:#8fe07a">LOCATOR</b> — You walk the receiver ("the box") on the surface. You can't see the head. Drag on the map (or WASD / arrows) to walk. Watch the readout: signal goes up as you get close, the line arrow says which way the bore is, and depth shows only when you're right over the head. Tap the box to open the full receiver. When you're over it, <b>READ DEPTH</b> (R), set the call on the clock dial (Q/E) and the steer length (− / +, or [ ]), then <b>SEND CALL</b> (Enter). The driller pushes one rod: that many feet steered, then rotates the rest.<br><br>
         <b>Rods:</b> each 10-foot rod is rated for about <b style="color:#8fe07a">10%</b> of bend — about 5 feet of steer. Past 14.5% the rods are unhappy. <b style="color:#e07050">18% snaps one</b>.<br><br>
         <b>Paint is not proof.</b> Some jobs have a wrong mark, a line nobody marked, or an old buried box. <b>Pothole</b> (P) digs a test hole and shows exactly what's there and how deep. Tap Pothole, then tap the map where you want to dig. Look for clues: valve lids, patched asphalt.<br><br>
-        <b>Views:</b> tap the box for the receiver screen (L). Tap the rig for the driller's trail view with the rig remote (T). Tap again or press Esc to come back.<br><br>
+        <b>Views:</b> tap the box for the receiver screen (L). Tap the rig for the RIGVIEW drill display (V): roll, pitch, depth, target steering, the bore plot and the rod log. Its TRAIL tab opens the driller's chase view (T). Tap EXIT or press Esc to come back.<br><br>
         The white dashed line is the bore plan, drawn from the paint. Stay near it — unless a pothole tells you otherwise.
       </p>
       <button type="button" id="howBack">Got it</button>
@@ -324,7 +324,7 @@
   const POTHOLE_R = 3.5;  // a real test hole, not a 9-ft daylight window
   const POTHOLE_T = 3.0;
   const MAX_OFF = 2.0;
-  const VERSION = "1.0";  // HDD Trainer (engine copied from Under the Street v4)
+  const VERSION = "2.0";  // HDD Trainer (engine copied from Under the Street v4)
   const ROD_LEN = 10;
   const SAFE_BEND = 10;
   const YELLOW_BEND = 10;
@@ -802,14 +802,19 @@
     return false;
   }
 
+  // v2: the hit box is the drawn box (grate + frame), pulled in by INLET_INSET (~2 in).
+  // v1 padded it by the head radius on every side, and the buried outfall stub reached
+  // 2.2 ft either side with a 0.6 ft hit radius, so inlets played about 2x wider than drawn.
+  const INLET_INSET = 0.15;     // ft inside the drawn edge (v1: -0.28, i.e. outside it)
+  const PIPE_STUB = 0.6;        // ft the drawn outfall pipe pokes out past each side of the box
+  let INLET_PAD = 0;            // test-only: grow every inlet to measure how much room a legal route has
+  function inletHalf(I) { return { hw: Math.max(0.3, I.w / 2 - INLET_INSET + INLET_PAD), hd: Math.max(0.3, I.d / 2 - INLET_INSET + INLET_PAD) }; }
   function inletHits(I, x, y, z) {
-    const hw = I.w / 2 + HEAD_R, hd = I.d / 2 + HEAD_R;
-    if (x >= I.x - hw && x <= I.x + hw && y >= I.y - hd && y <= I.y + hd && z <= I.z1 + HEAD_R + 0.2) {
-      return true;
-    }
+    const h = inletHalf(I);
+    if (x >= I.x - h.hw && x <= I.x + h.hw && y >= I.y - h.hd && y <= I.y + h.hd && z <= I.z1) return true;
     if (I.pipe) {
       const d = segDist(x, y, I.pipe.ax, I.pipe.ay, I.pipe.bx, I.pipe.by);
-      if (d < I.pipe.r + HEAD_R && Math.abs(z - I.pipe.z) < I.pipe.r + HEAD_R + CLEAR) return true;
+      if (d < I.pipe.r + INLET_PAD && Math.abs(z - I.pipe.z) < I.pipe.r + 0.2 + INLET_PAD) return true;
     }
     return false;
   }
@@ -956,9 +961,9 @@
 
   function syncInletPipe(I, world) {
     if (!I || !I.pipe || !world) return;
-    I.pipe.ax = clamp(I.x - 2.2, 1.4, world.w - 1.4);
+    I.pipe.ax = clamp(I.x - I.w / 2 - PIPE_STUB, 1.4, world.w - 1.4);
     I.pipe.ay = I.y;
-    I.pipe.bx = clamp(I.x + 2.2, 1.4, world.w - 1.4);
+    I.pipe.bx = clamp(I.x + I.w / 2 + PIPE_STUB, 1.4, world.w - 1.4);
     I.pipe.by = I.y;
   }
 
@@ -995,6 +1000,7 @@
         r: 0.32
       }
     });
+    syncInletPipe(far, world);
     inlets.push(far);
 
     if (level >= 3) {
@@ -1185,7 +1191,7 @@
     strikes: 0, time: 0, score: 0, lastHit: null,
     shake: 0, particles: [], flash: 0, flashColor: "#fff",
     started: false, introT: 0, introMs: 0, rigCarriage: 0, snapped: false, solvable: false,
-    view: "job", viewFrom: "job", viewT: 1, rxReturn: "job",
+    view: "job", viewFrom: "job", viewT: 1, rxReturn: "job", rigTab: "home", rigLog: [], rigHist: [], rigHistT: 0,
     box: { x: 0, y: 0 }, boxMoved: false,
     coachSeen: {}, coachThen: null, coachPrev: "play",
     found: 0, foundBonus: 0,
@@ -1264,6 +1270,7 @@
     state.started = true; state.introT = 0; state.introMs = 0; state.rigCarriage = 0; state.snapped = false; state._introStamp2 = false;
     state.coachSeen = {}; state.coachThen = null; state.found = 0; state.foundBonus = 0;
     state.view = "job"; state.viewFrom = "job"; state.viewT = 1;
+    state.rigTab = "home"; state.rigLog = []; state.rigHist = []; state.rigHistT = 0;
     state.loc = newLoc();
     input.bore = input.spin = input.reverse = false;
     walk.up = walk.down = walk.left = walk.right = false; walk.joy = null; walk.target = null;
@@ -1667,7 +1674,7 @@
       }
       state.x = nx; state.y = ny; state.z = nz;
       state.rodProg += dist;
-      while (state.rodProg >= ROD_LEN) { state.rodProg -= ROD_LEN; state.rodN += 1; beginRodAtCurrent(); state.warnAt = 0; sfxRod(); }
+      while (state.rodProg >= ROD_LEN) { state.rodProg -= ROD_LEN; state.rodN += 1; logRod(state.rodN - 1, state.z, null); beginRodAtCurrent(); state.warnAt = 0; sfxRod(); }
       const last = state.trail[state.trail.length - 1];
       if (!last || dist2(last.x, last.y, state.x, state.y) > 0.0324) { state.trail.push(snapshot()); if (state.trail.length > 900) state.trail.shift(); }
     }
@@ -1874,6 +1881,7 @@
     const L = state.loc, E = L.exec;
     rodScore(E);
     const ctxv = { rod: state.rodN, bend: E.peak.toFixed(0), steer: E.steer };
+    logRod(state.rodN, L.readThisRod ? L.readThisRod.depth : null, { hour: E.hour, steer: E.steer });
     state.rodN++;
     beginRodAtCurrent();
     state.warnAt = 0;
@@ -1891,7 +1899,7 @@
     if (!r.depthValid) { stamp("NO DEPTH — GET OVER IT", "#f0c040", 900); return null; }
     const err = Math.abs(r.depth - state.z);
     state.loc.readThisRod = { depth: r.depth, err };
-    state.loc.lastRead = r.depth;
+    state.loc.lastRead = r.depth; state.loc.lastReadT = state.time;
     state.loc.reads.push({ depth: r.depth, err, rod: state.rodN, y: state.box.y });
     stamp("DEPTH " + fmtDepth(r.depth), "#8fe07a", 900);
     beep(880, 0.05, "square", 0.04);
@@ -1948,7 +1956,7 @@
   }
   function viewCam(v) { return v === "trail" ? camTrail() : camJob(); }
   function curCam() {
-    if (state.view === "rx") return viewCam(state.rxReturn);
+    if (isOv(state.view)) return viewCam(state.rxReturn);
     if (state.viewT < 1 && state.viewFrom !== "rx" && state.view !== "rx") {
       const e = smoothstep(state.viewT);
       return lerpCam(viewCam(state.viewFrom), viewCam(state.view), e);
@@ -1956,14 +1964,18 @@
     return viewCam(state.view);
   }
 
+  function isOv(v) { return v === "rx" || v === "rig"; }   // full-screen overlay views
   function setView(v) {
     if (!state.world || v === state.view) return;
-    if (v === "rx") state.rxReturn = state.view === "rx" ? state.rxReturn : state.view;
+    if (isOv(v) && isOv(state.view)) {            // overlay -> overlay: swap instantly, keep the way back
+      state.view = v; state.viewFrom = v; state.viewT = 1; walk.joy = null; walk.target = null; return;
+    }
+    if (isOv(v)) state.rxReturn = isOv(state.view) ? state.rxReturn : state.view;
     state.viewFrom = state.view;
     state.view = v;
     state.viewT = 0;
     walk.joy = null; walk.target = null;
-    beep(v === "rx" ? 760 : 520, 0.05, "triangle", 0.035);
+    beep(v === "rx" ? 760 : v === "rig" ? 640 : 520, 0.05, "triangle", 0.035);
   }
 
   function draw() {
@@ -1979,21 +1991,24 @@
     const from = state.viewFrom, to = state.view;
     const e = smoothstep(state.viewT);
     if (state.viewT >= 1 || from === to) {
-      if (to === "rx") drawRxFull(1, 1);
+      if (isOv(to)) drawOverlay(to, 1, 1);
       else { const c = viewCam(to); drawScene(c); drawHud(to, c, 1); }
-    } else if (from !== "rx" && to !== "rx") {
+    } else if (!isOv(from) && !isOv(to)) {
       const c = lerpCam(viewCam(from), viewCam(to), e);
       drawScene(c);
       drawHud(from, c, 1 - e);
       drawHud(to, c, e);
     } else {
-      const base = from === "rx" ? to : from;
-      const k = to === "rx" ? e : 1 - e;
+      const ov = isOv(to) ? to : from;
+      const base = isOv(to) ? from : to;
+      const k = isOv(to) ? e : 1 - e;
       const bc = viewCam(base);
-      const zc = zoomCam(bc, state.box.x, state.box.y, lerp(1, 3.4, k));
+      const fp = ov === "rx" ? { x: state.box.x, y: state.box.y } : (state.entryPit ? { x: state.entryPit.x - 2.55, y: state.entryPit.y } : { x: state.box.x, y: state.box.y });
+      const zc = zoomCam(bc, fp.x, fp.y, lerp(1, ov === "rx" ? 3.4 : 3.0, k));
       drawScene(zc);
       drawHud(base, zc, 1 - k);
-      drawRxFull(k, lerp(0.22, 1, k), { x: bc.X(state.box.x), y: bc.Y(state.box.y) });
+      const ax = clamp(bc.X(fp.x), W * 0.15, W * 0.85), ay = clamp(bc.Y(fp.y), H * 0.15, H * 0.85);
+      drawOverlay(ov, k, lerp(0.22, 1, k), { x: ax, y: ay });
     }
     if (state.flash > 0) {
       ctx.fillStyle = state.flashColor;
@@ -2004,6 +2019,7 @@
     if (state.shake > 0) ctx.restore();
   }
 
+  function drawOverlay(v, alpha, scale, anchor) { if (v === "rig") drawRigDisplay(alpha, scale, anchor); else drawRxFull(alpha, scale, anchor); }
   function showHead() { return state.seat === "driller" || state.mode === "win" || state.mode === "lose"; }
 
   function drawScene(cam) {
@@ -2249,6 +2265,7 @@
       ctx.fillText("RIG REMOTE — what the locator sees", px + 2, py - 5);
       drawLCD(px, py, pw, ph, getReading(), true);
       drawChip(cam.W - 74, 6, 68, 22, "◀ JOB VIEW");
+      const rc = rigChipRect(cam); drawChip(rc.x, rc.y, rc.w, rc.h, "▣ RIGVIEW");
     }
     ctx.restore();
   }
@@ -2259,12 +2276,13 @@
     ctx.fillText(text, x + w / 2, y + h / 2 + 0.5); ctx.textBaseline = "alphabetic";
   }
   function trailChipRect(cam) { return { x: cam.W - 74, y: 6, w: 68, h: 22 }; }
+  function rigChipRect(cam) { return { x: cam.W - 74, y: 32, w: 68, h: 22 }; }
   function drawRigTag(cam) {
     if (!state.entryPit) return;
     const x = cam.X(state.entryPit.x - 2.55), y = cam.Y(state.entryPit.y - 0.15) + 24;
     ctx.fillStyle = "#e8d5c0"; ctx.font = "bold 8px Arial"; ctx.textAlign = "center";
     ctx.strokeStyle = "rgba(0,0,0,0.6)"; ctx.lineWidth = 3;
-    ctx.strokeText("RIG · tap", x, y); ctx.fillText("RIG · tap", x, y);
+    ctx.strokeText("RIGVIEW · tap", x, y); ctx.fillText("RIGVIEW · tap", x, y);
   }
   function rigRect(cam) {
     const x = cam.X(state.entryPit.x - 2.55), y = cam.Y(state.entryPit.y - 0.15);
@@ -2458,6 +2476,444 @@
     const by = cy1 + sb * 0.72;
     ctx.textAlign = "left"; ctx.fillText(lockTxt, x + w * 0.04, by);
     if (callTxt) { ctx.textAlign = "right"; ctx.fillText(callTxt, x + w * 0.96, by); }
+  }
+
+  /* ================= RIGVIEW — original drill-side display (v2) =================
+     A generic rig-mounted touchscreen. Home: roll, pitch + history, depth + predicted depth,
+     target steering, rod/call card. Plot: bore profile + rod-by-rod log. Not any maker's design. */
+  const RG = { bg: "#050b13", panel: "#0a1624", edge: "#1b3550", dim: "#6f8ba7", txt: "#e6f0fb", cyan: "#4fcbff",
+    amber: "#ffb03b", green: "#72e48c", red: "#ff5d5d", blue: "#2b78ff", soil: "#2a1d14" };
+  const rgStat = { minFont: 99 };
+
+  function logRod(rod, depth, call) {
+    const hl = Math.hypot(state.hx, state.hy) || 1;
+    const e = { rod, pitch: -100 * state.hz / hl, depth: depth, y: state.y, x: state.x, dist: state.y - (state.entryPit ? state.entryPit.y : 0), time: state.time, call: call || null };
+    state.rigLog = state.rigLog.filter(r => r.rod < rod);
+    state.rigLog.push(e);
+  }
+  function sampleRig(dt) {
+    if (!state.world || state.mode !== "play") return;
+    state.rigHistT += dt;
+    if (state.rigHistT < 0.25) return;
+    state.rigHistT = 0;
+    const hl = Math.hypot(state.hx, state.hy) || 1;
+    state.rigHist.push(-100 * state.hz / hl);
+    if (state.rigHist.length > 360) state.rigHist.shift();
+  }
+
+  function rigAim() {
+    const T = state.target; if (!T) return null;
+    const dy = T.y - state.y;
+    if (dy < 0.3) return null;
+    const t = dy / Math.max(0.05, state.hy);
+    const px = state.x + state.hx * t, pz = state.z + state.hz * t;
+    return { mx: px - T.x, mz: pz - T.z, dist: Math.hypot(T.x - state.x, dy), tz: T.z, pz };
+  }
+  function rigBestHour() {
+    const T = state.target, dy = T.y - state.y, dir = headingNow();
+    let best = null, bestE = 1e9;
+    for (let h = 1; h <= 12; h++) {
+      const d = steerByFace(dir, h, 0.12);
+      const t = dy / Math.max(0.05, d.hy);
+      const e = Math.hypot(state.x + d.hx * t - T.x, state.z + d.hz * t - T.z);
+      if (e < bestE) { bestE = e; best = h; }
+    }
+    return best;
+  }
+  function rigData() {
+    const R = getReading();
+    const loc = state.seat === "locator" && state.loc;
+    let depth = null, age = null;
+    if (loc) { if (state.loc.lastRead != null) { depth = state.loc.lastRead; age = Math.max(0, state.time - (state.loc.lastReadT || 0)); } }
+    else { depth = state.z; age = 0; }
+    const pred = depth != null ? depth - R.pitch / 100 * ROD_LEN : null;
+    let aim = null, hour = null;
+    if (!loc || depth != null) {
+      aim = rigAim();
+      if (aim && !loc && Math.hypot(aim.mx, aim.mz) > 0.6) hour = rigBestHour();
+    }
+    return { pitch: R.pitch, roll: R.roll, rolling: R.rolling, battery: R.battery, temp: R.temp, depth, age, pred, aim, hour,
+      sig: loc ? (R.inRange ? clamp(Math.round(R.signal / 150), 1, 5) : 1) : 5 };
+  }
+
+  /* ---------- layout (shared by drawing, hit tests and the overlap check) ---------- */
+  function rigGeom(tab) {
+    tab = tab || state.rigTab;
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    const m = 4, bz = 6, g = 5;
+    const dev = { x: m, y: m, w: W - 2 * m, h: H - 2 * m };
+    const scr = { x: dev.x + bz, y: dev.y + bz, w: dev.w - 2 * bz, h: dev.h - 2 * bz };
+    const sbH = 24, tabH = 36;
+    const status = { x: scr.x, y: scr.y, w: scr.w, h: sbH };
+    const tabbar = { x: scr.x, y: scr.y + scr.h - tabH, w: scr.w, h: tabH };
+    const by0 = status.y + sbH + g;
+    const body = { x: scr.x, y: by0, w: scr.w, h: tabbar.y - g - by0 };
+    const tw = (scr.w - 9) / 4;
+    const tabs = ["HOME", "PLOT", "TRAIL", "EXIT"].map((n, i) => ({ name: n, x: scr.x + i * (tw + 3), y: tabbar.y, w: tw, h: tabH }));
+    const P = {};
+    const bx = body.x, by = body.y, bw = body.w, bh = body.h;
+    if (tab === "home") {
+      const hA = Math.round(bh * 0.42), hB = Math.round(bh * 0.31), hC = bh - hA - hB - 2 * g;
+      const wl = Math.round(bw * 0.46);
+      P.roll = { x: bx, y: by, w: wl - g / 2, h: hA };
+      const hp = Math.round(hA * 0.5) - g / 2;
+      P.pitch = { x: bx + wl + g / 2, y: by, w: bw - wl - g / 2, h: hp };
+      P.depth = { x: bx + wl + g / 2, y: by + hp + g, w: bw - wl - g / 2, h: hA - hp - g };
+      const wt = Math.round(bw * 0.5);
+      P.target = { x: bx, y: by + hA + g, w: wt - g / 2, h: hB };
+      P.aim = { x: bx + wt + g / 2, y: by + hA + g, w: bw - wt - g / 2, h: hB };
+      P.card = { x: bx, y: by + hA + hB + 2 * g, w: bw, h: hC };
+    } else {
+      const sh = 34, th = 20 + 6 * 15 + 6;
+      P.strip = { x: bx, y: by, w: bw, h: sh };
+      P.plot = { x: bx, y: by + sh + g, w: bw, h: bh - sh - th - 2 * g };
+      P.table = { x: bx, y: by + bh - th, w: bw, h: th };
+    }
+    return { W, H, dev, scr, status, tabbar, body, tabs, P };
+  }
+  function rigInfo() {
+    const out = {};
+    for (const tab of ["home", "plot"]) {
+      const G = rigGeom(tab);
+      const rects = Object.entries(G.P).map(([k, r]) => ({ k, ...r })).concat([{ k: "status", ...G.status }, { k: "tabbar", ...G.tabbar }]);
+      const overlaps = [], outside = [];
+      for (let i = 0; i < rects.length; i++) {
+        const a = rects[i];
+        if (a.x < G.scr.x - 0.5 || a.y < G.scr.y - 0.5 || a.x + a.w > G.scr.x + G.scr.w + 0.5 || a.y + a.h > G.scr.y + G.scr.h + 0.5) outside.push(a.k);
+        for (let j = i + 1; j < rects.length; j++) {
+          const b = rects[j];
+          if (a.x < b.x + b.w - 0.01 && a.x + a.w > b.x + 0.01 && a.y < b.y + b.h - 0.01 && a.y + a.h > b.y + 0.01) overlaps.push(a.k + "×" + b.k);
+        }
+      }
+      out[tab] = { overlaps, outside, panels: rects.map(r => r.k) };
+    }
+    out.minFont = rgStat.minFont; out.viewport = { w: canvas.clientWidth, h: canvas.clientHeight };
+    return out;
+  }
+
+  /* ---------- tiny drawing helpers ---------- */
+  function rgFont(px, bold) { return (bold ? "bold " : "") + px + "px Arial"; }
+  function rgText(s, x, y, maxW, px, color, align, bold) {
+    let f = px; ctx.font = rgFont(f, bold);
+    while (f > 6 && ctx.measureText(s).width > maxW) { f -= 0.5; ctx.font = rgFont(f, bold); }
+    if (f < rgStat.minFont) rgStat.minFont = f;
+    ctx.fillStyle = color; ctx.textAlign = align || "left"; ctx.textBaseline = "alphabetic";
+    ctx.fillText(s, x, y);
+  }
+  function rgPanel(r, title, fill, edge) {
+    ctx.fillStyle = fill || RG.panel; roundRect(r.x, r.y, r.w, r.h, 6); ctx.fill();
+    ctx.strokeStyle = edge || RG.edge; ctx.lineWidth = 1; ctx.stroke();
+    if (title) rgText(title, r.x + 7, r.y + 11, r.w - 14, 8, RG.dim, "left", true);
+  }
+  const fmtClock = (h) => h + ":00";
+  const fmtSigned = (v, d) => (v >= 0 ? "+" : "−") + Math.abs(v).toFixed(d);
+  const fmtMS = (s) => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+
+  /* ---------- the display ---------- */
+  function drawRigDisplay(alpha, scale, anchor) {
+    const W = canvas.clientWidth, H = canvas.clientHeight;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    ctx.fillStyle = "rgba(10,8,6," + (0.94 * alpha) + ")";
+    ctx.fillRect(0, 0, W, H);
+    const cx = W / 2, cy = H / 2, ax = anchor ? anchor.x : cx, ay = anchor ? anchor.y : cy;
+    const u = scale > 0.999 ? 1 : (scale - 0.22) / 0.78;
+    ctx.translate(lerp(ax, cx, u), lerp(ay, cy, u));
+    ctx.scale(scale, scale);
+    ctx.translate(-cx, -cy);
+    const G = rigGeom(), D = rigData();
+    // enclosure + screen
+    ctx.fillStyle = "#171c22"; roundRect(G.dev.x, G.dev.y, G.dev.w, G.dev.h, 14); ctx.fill();
+    ctx.strokeStyle = "#e07b2a"; ctx.lineWidth = 2; ctx.stroke();
+    ctx.fillStyle = RG.bg; roundRect(G.scr.x, G.scr.y, G.scr.w, G.scr.h, 8); ctx.fill();
+    ctx.save(); roundRect(G.scr.x, G.scr.y, G.scr.w, G.scr.h, 8); ctx.clip();
+    rgStatusBar(G, D);
+    if (state.rigTab === "home") rgHome(G, D); else rgPlot(G, D);
+    rgTabs(G);
+    ctx.restore();
+    ctx.restore();
+  }
+
+  function rgStatusBar(G, D) {
+    const r = G.status;
+    ctx.fillStyle = "#0d1b2c"; ctx.fillRect(r.x, r.y, r.w, r.h);
+    const cy = r.y + 16;
+    rgText("RIGVIEW", r.x + 6, cy, 62, 11, RG.amber, "left", true);
+    rgText("RV-1", r.x + 6 + 56, cy, 28, 7, RG.dim, "left", false);
+    rgText("ROD " + state.rodN, r.x + r.w * 0.40, cy, 52, 11, RG.txt, "left", true);
+    rgText("CH 2", r.x + r.w * 0.40 + 54, cy, 30, 8, RG.dim, "left", true);
+    // telemetry signal bars
+    const bx0 = r.x + r.w * 0.70;
+    for (let i = 0; i < 5; i++) { ctx.fillStyle = i < D.sig ? RG.green : "#27394d"; const h = 3 + i * 2; ctx.fillRect(bx0 + i * 4, cy - h, 3, h); }
+    // tx battery + temp
+    const bx1 = bx0 + 26;
+    ctx.strokeStyle = RG.txt; ctx.lineWidth = 1; ctx.strokeRect(bx1, cy - 8, 15, 8); ctx.fillStyle = RG.txt; ctx.fillRect(bx1 + 15, cy - 6, 2, 4);
+    ctx.fillStyle = D.battery < 25 ? RG.red : RG.green; ctx.fillRect(bx1 + 1.5, cy - 6.5, 12 * D.battery / 100, 5);
+    rgText(D.battery + "%", bx1 + 20, cy, 24, 8, RG.txt, "left", true);
+    rgText(D.temp + "°F", r.x + r.w - 5, cy, 30, 8, D.temp > 104 ? RG.red : RG.amber, "right", true);
+  }
+
+  function rgTabs(G) {
+    for (const t of G.tabs) {
+      const active = (t.name === "HOME" && state.rigTab === "home") || (t.name === "PLOT" && state.rigTab === "plot");
+      ctx.fillStyle = active ? "#12304d" : "#0b1624";
+      roundRect(t.x, t.y, t.w, t.h, 6); ctx.fill();
+      ctx.strokeStyle = active ? RG.cyan : (t.name === "EXIT" ? "#7b3b3b" : RG.edge); ctx.lineWidth = active ? 1.6 : 1; ctx.stroke();
+      rgText(t.name === "EXIT" ? "✕ EXIT" : t.name === "TRAIL" ? "TRAIL ▸" : t.name, t.x + t.w / 2, t.y + t.h / 2 + 4, t.w - 8, 11, active ? RG.cyan : (t.name === "EXIT" ? "#ff9d9d" : RG.txt), "center", true);
+    }
+  }
+
+  function rgRollDial(P, D) {
+    rgPanel(P, "ROLL");
+    const r = Math.max(14, Math.min(P.w / 2 - 10, (P.h - 36) / 2));
+    const cx = P.x + P.w / 2, cy = P.y + 16 + r;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = "#06101b"; ctx.fill();
+    ctx.strokeStyle = RG.cyan; ctx.lineWidth = 2; ctx.stroke();
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, big = i % 3 === 0;
+      ctx.strokeStyle = big ? RG.txt : RG.dim; ctx.lineWidth = big ? 2 : 1;
+      ctx.beginPath(); ctx.moveTo(cx + Math.sin(a) * r * (big ? 0.78 : 0.86), cy - Math.cos(a) * r * (big ? 0.78 : 0.86));
+      ctx.lineTo(cx + Math.sin(a) * r * 0.97, cy - Math.cos(a) * r * 0.97); ctx.stroke();
+    }
+    const nf = Math.max(8, r * 0.2);
+    for (const [h, lx, ly] of [[12, 0, -1], [3, 1, 0], [6, 0, 1], [9, -1, 0]]) rgText(String(h), cx + lx * r * 0.58, cy + ly * r * 0.58 + nf * 0.35, 20, nf, RG.txt, "center", true);
+    // commanded face marker (driller) — hollow wedge on the rim
+    if (state.seat === "driller") {
+      const fa = (state.face % 12) / 12 * Math.PI * 2;
+      ctx.fillStyle = RG.amber; ctx.beginPath();
+      ctx.moveTo(cx + Math.sin(fa) * r * 1.0, cy - Math.cos(fa) * r * 1.0);
+      ctx.lineTo(cx + Math.sin(fa - 0.18) * r * 0.86, cy - Math.cos(fa - 0.18) * r * 0.86);
+      ctx.lineTo(cx + Math.sin(fa + 0.18) * r * 0.86, cy - Math.cos(fa + 0.18) * r * 0.86); ctx.closePath(); ctx.fill();
+    }
+    // transmitter roll needle
+    const ra = D.rolling ? performance.now() / 120 : (D.roll % 12) / 12 * Math.PI * 2;
+    ctx.strokeStyle = D.rolling ? RG.amber : RG.green; ctx.lineWidth = 3.2; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(cx - Math.sin(ra) * r * 0.18, cy + Math.cos(ra) * r * 0.18); ctx.lineTo(cx + Math.sin(ra) * r * 0.72, cy - Math.cos(ra) * r * 0.72); ctx.stroke();
+    ctx.lineCap = "butt";
+    ctx.fillStyle = RG.green; ctx.beginPath(); ctx.arc(cx, cy, 3, 0, 7); ctx.fill();
+    rgText(D.rolling ? "ROTATING" : fmtClock(D.roll), cx, P.y + P.h - 6, P.w - 12, 13, D.rolling ? RG.amber : RG.green, "center", true);
+  }
+
+  function rgPitch(P, D) {
+    rgPanel(P, "PITCH");
+    rgText(fmtSigned(D.pitch, 1) + "%", P.x + 8, P.y + 33, P.w - 16, 21, RG.txt, "left", true);
+    const gx = P.x + 7, gy = P.y + 40, gw = P.w - 14, gh = P.h - 46;
+    if (gh < 12) return;
+    ctx.fillStyle = "#06101b"; ctx.fillRect(gx, gy, gw, gh);
+    const tgt = state.rigHist.length ? state.rigHist.slice(-60).reduce((a, b) => a + b, 0) / Math.min(60, state.rigHist.length) : D.pitch;
+    const span = 12, yOf = (v) => gy + gh / 2 - (v - tgt) / span * gh;
+    ctx.fillStyle = "rgba(255,176,59,0.13)"; ctx.fillRect(gx, yOf(tgt + 1.5), gw, yOf(tgt - 1.5) - yOf(tgt + 1.5));
+    ctx.strokeStyle = "#a33a3a"; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(gx, yOf(tgt)); ctx.lineTo(gx + gw, yOf(tgt)); ctx.stroke();
+    const H = state.rigHist, n = Math.min(H.length, 120);
+    if (n > 1) {
+      ctx.strokeStyle = RG.cyan; ctx.lineWidth = 1.6; ctx.beginPath();
+      for (let i = 0; i < n; i++) {
+        const v = clamp(H[H.length - n + i], tgt - span / 2, tgt + span / 2);
+        const x = gx + gw - (n - 1 - i) * (gw / 120), y = yOf(v);
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+    }
+  }
+
+  function rgDepth(P, D) {
+    const fresh = D.depth != null && D.age < 10;
+    rgPanel(P, "DEPTH", fresh ? "#0d2a55" : RG.panel, fresh ? RG.blue : RG.edge);
+    const val = D.depth != null ? fmtDepth(D.depth) : "– – –";
+    rgText(val, P.x + 8, P.y + P.h * 0.5 + 8, P.w * 0.62, 24, D.depth != null ? RG.txt : RG.dim, "left", true);
+    if (D.depth != null) rgText(D.age < 1 && state.seat === "driller" ? "LIVE" : fmtMS(D.age), P.x + P.w - 7, P.y + 11, P.w * 0.3, 9, fresh ? RG.cyan : RG.dim, "right", true);
+    else rgText(state.seat === "locator" ? "no locate yet" : "", P.x + P.w - 7, P.y + 11, P.w * 0.5, 8, RG.dim, "right", false);
+    const ln = D.pred != null ? "PRED +10′  " + fmtDepth(D.pred) : "PRED  – – –";
+    rgText(ln, P.x + 8, P.y + P.h - 8, P.w - 14, 11, D.pred != null ? RG.amber : RG.dim, "left", true);
+  }
+
+  function rgTarget(P, D) {
+    rgPanel(P, "TARGET STEERING");
+    const r = Math.max(14, Math.min(P.w / 2 - 8, (P.h - 26) / 2));
+    const cx = P.x + P.w / 2, cy = P.y + 16 + r + 1;
+    ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.fillStyle = "#06101b"; ctx.fill();
+    ctx.strokeStyle = RG.edge; ctx.lineWidth = 1;
+    for (const k of [0.34, 0.67]) { ctx.beginPath(); ctx.arc(cx, cy, r * k, 0, 7); ctx.stroke(); }
+    ctx.strokeStyle = RG.cyan; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(cx, cy, r, 0, 7); ctx.stroke();
+    ctx.strokeStyle = "#2a4a68"; ctx.beginPath(); ctx.moveTo(cx - r, cy); ctx.lineTo(cx + r, cy); ctx.moveTo(cx, cy - r); ctx.lineTo(cx, cy + r); ctx.stroke();
+    // target mark
+    ctx.strokeStyle = RG.amber; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(cx, cy, r * 0.11, 0, 7); ctx.stroke();
+    if (D.aim) {
+      const sc = r / 6;
+      let bx = D.aim.mx * sc, by = D.aim.mz * sc;
+      const m = Math.hypot(bx, by); if (m > r * 0.92) { bx *= r * 0.92 / m; by *= r * 0.92 / m; }
+      const ok = Math.hypot(D.aim.mx, D.aim.mz) < 0.6;
+      ctx.fillStyle = ok ? RG.green : RG.cyan; ctx.beginPath(); ctx.arc(cx + bx, cy + by, Math.max(4, r * 0.1), 0, 7); ctx.fill();
+      ctx.strokeStyle = "#fff"; ctx.lineWidth = 1; ctx.stroke();
+    } else rgText(state.seat === "locator" ? "NO LOCATE" : "AT TARGET", cx, cy + 3, r * 1.6, 9, RG.dim, "center", true);
+    rgText("▲ UP", P.x + P.w - 7, P.y + 11, 30, 7, RG.dim, "right", true);
+  }
+  function rgAimInfo(P, D) {
+    rgPanel(P, "AIM POINT");
+    const A = D.aim, x = P.x + 8, w = P.w - 14;
+    if (!A) { rgText(state.seat === "locator" ? "Take a depth" : "—", x, P.y + 34, w, 11, RG.dim, "left", true); if (state.seat === "locator") rgText("read at the head", x, P.y + 48, w, 9, RG.dim, "left", false); return; }
+    rgText("DIST " + A.dist.toFixed(1) + "′", x, P.y + 30, w, 13, RG.txt, "left", true);
+    const lr = Math.abs(A.mx) < 0.1 ? "ON LINE" : (A.mx < 0 ? "◀ " + Math.abs(A.mx).toFixed(1) + "′ L" : Math.abs(A.mx).toFixed(1) + "′ R ▶");
+    const ud = Math.abs(A.mz) < 0.1 ? "ON DEPTH" : (A.mz < 0 ? "▲ " + Math.abs(A.mz).toFixed(1) + "′ HIGH" : "▼ " + Math.abs(A.mz).toFixed(1) + "′ DEEP");
+    rgText(lr, x, P.y + 48, w, 11, RG.cyan, "left", true);
+    rgText(ud, x, P.y + 63, w, 11, RG.cyan, "left", true);
+    rgText("TGT DEPTH " + fmtDepth(A.tz), x, P.y + 78, w, 9, RG.dim, "left", false);
+    if (state.seat === "driller") {
+      if (D.hour) { rgText("STEER " + fmtClock(D.hour), x, P.y + P.h - 8, w, 15, RG.amber, "left", true); }
+      else rgText("ON TARGET", x, P.y + P.h - 8, w, 14, RG.green, "left", true);
+    }
+  }
+
+  function rgCard(P, D) {
+    rgPanel(P, state.seat === "locator" ? "LOCATOR CALL" : "DRILL CONTROL");
+    const x = P.x + 8, w = P.w - 16;
+    // rod progress + bend bar along the bottom
+    const by = P.y + P.h - 16;
+    ctx.fillStyle = "#06101b"; ctx.fillRect(x, by, w, 8);
+    const prog = state.seat === "locator" && state.loc && state.loc.exec ? clamp(state.loc.exec.trav / ROD_LEN, 0, 1) : clamp(state.rodProg / ROD_LEN, 0, 1);
+    ctx.fillStyle = RG.blue; ctx.fillRect(x, by, w * prog, 8);
+    ctx.strokeStyle = RG.edge; ctx.strokeRect(x, by, w, 8);
+    const bend = state.seat === "locator" && state.loc && state.loc.exec ? state.loc.exec.peak : state.bend;
+    rgText("ROD " + state.rodN + " · " + Math.round(prog * 100) + "%", x, by - 3, w * 0.5, 9, RG.dim, "left", true);
+    rgText("BEND " + Math.round(bend) + "%", x + w, by - 3, w * 0.45, 9, bend >= RED_BEND ? RG.red : bend > SAFE_BEND ? RG.amber : RG.green, "right", true);
+    if (state.seat === "locator" && state.loc) {
+      const L = state.loc, lc = L.calls[L.calls.length - 1];
+      const cur = L.phase === "call" ? { hour: state.face, steer: L.steer, pending: true } : lc;
+      if (cur) {
+        const rot = cur.steer === 0;
+        rgText(rot ? "ROTATE" : fmtClock(cur.hour), x, P.y + 40, w * 0.55, 26, cur.pending ? RG.dim : RG.amber, "left", true);
+        rgText(rot ? "straight, whole rod" : "steer " + cur.steer + "′ then rotate", x + w * 0.5, P.y + 28, w * 0.5, 10, RG.txt, "left", true);
+        rgText(cur.pending ? "next call (not sent)" : "SENT · rod " + (cur.rod != null ? cur.rod : state.rodN), x + w * 0.5, P.y + 42, w * 0.5, 9, cur.pending ? RG.dim : RG.green, "left", false);
+      } else rgText("no call yet", x, P.y + 36, w, 14, RG.dim, "left", true);
+      const msg = L.phase === "push" ? "Driller is pushing rod " + state.rodN : L.phase === "addrod" ? "Driller is adding a rod" : "Waiting for your call";
+      rgText(msg, x, P.y + P.h - 32, w, 10, RG.cyan, "left", true);
+    } else {
+      const spin = !!input.spin;
+      rgText(spin ? "SPIN" : fmtClock(state.face), x, P.y + 40, w * 0.5, 26, spin ? RG.amber : RG.green, "left", true);
+      rgText(spin ? "going straight" : "steering " + fmtClock(state.face), x + w * 0.5, P.y + 28, w * 0.5, 10, RG.txt, "left", true);
+      rgText(input.bore ? "BORING" : "idle", x + w * 0.5, P.y + 42, w * 0.5, 9, input.bore ? RG.green : RG.dim, "left", false);
+      rgText("Tap the roll dial to set the face", x, P.y + P.h - 32, w, 9, RG.dim, "left", false);
+    }
+  }
+
+  function rgHome(G, D) {
+    rgRollDial(G.P.roll, D); rgPitch(G.P.pitch, D); rgDepth(G.P.depth, D);
+    rgTarget(G.P.target, D); rgAimInfo(G.P.aim, D); rgCard(G.P.card, D);
+  }
+
+  function rgPlot(G, D) {
+    // live strip
+    const S = G.P.strip; rgPanel(S);
+    const cells = [["ROLL", D.rolling ? "ROT" : fmtClock(D.roll), D.rolling ? RG.amber : RG.green], ["PITCH", fmtSigned(D.pitch, 1) + "%", RG.txt],
+      ["DEPTH", D.depth != null ? fmtDepth(D.depth) : "– – –", D.depth != null && D.age < 10 ? RG.cyan : RG.txt], ["PRED", D.pred != null ? fmtDepth(D.pred) : "– – –", RG.amber]];
+    const cw = S.w / 4;
+    cells.forEach((c, i) => {
+      rgText(c[0], S.x + i * cw + cw / 2, S.y + 11, cw - 6, 7.5, RG.dim, "center", true);
+      rgText(c[1], S.x + i * cw + cw / 2, S.y + 28, cw - 6, 14, c[2], "center", true);
+    });
+    // profile plot
+    const P = G.P.plot; rgPanel(P, "BORE PROFILE · depth vs distance");
+    const px0 = P.x + 30, px1 = P.x + P.w - 8, py0 = P.y + 17, py1 = P.y + P.h - 16;
+    const yA = (state.entryPit ? state.entryPit.y : 4) - 1, yB = state.target.y + 1.5, zMax = 9;
+    const X = (y) => px0 + (y - yA) / (yB - yA) * (px1 - px0), Z = (z) => py0 + z / zMax * (py1 - py0);
+    ctx.save(); ctx.beginPath(); ctx.rect(px0, py0, px1 - px0, py1 - py0); ctx.clip();
+    const g = ctx.createLinearGradient(0, py0, 0, py1); g.addColorStop(0, "#3a2a1c"); g.addColorStop(1, "#1d140d");
+    ctx.fillStyle = g; ctx.fillRect(px0, py0, px1 - px0, py1 - py0);
+    const w = state.world;
+    ctx.fillStyle = "rgba(90,96,108,0.40)"; ctx.fillRect(X(w.street0), py0, X(w.street1) - X(w.street0), Z(0.45) - py0);   // pavement section
+    ctx.fillStyle = "rgba(143,224,122,0.10)"; ctx.fillRect(px0, py0, px1 - px0, 3);
+    ctx.strokeStyle = "rgba(255,255,255,0.10)"; ctx.lineWidth = 1;
+    for (const z of [2, 4, 6, 8]) { ctx.beginPath(); ctx.moveTo(px0, Z(z)); ctx.lineTo(px1, Z(z)); ctx.stroke(); }
+    // inlets: surface tick only — the plot is depth vs distance, so a box that is dodged sideways can't be drawn as a wall
+    for (const I of state.inlets) {
+      if (I.hidden && !I.found) continue;
+      const hh = inletHalf(I);
+      ctx.fillStyle = I.hidden ? "#ffe566" : "#d9d2bf"; ctx.fillRect(X(I.y - hh.hd), py0, Math.max(3, X(I.y + hh.hd) - X(I.y - hh.hd)), 5);
+    }
+    // plan (paint-based)
+    if (state.plan.pts.length > 1) {
+      ctx.strokeStyle = "rgba(255,255,255,0.65)"; ctx.lineWidth = 1.3; ctx.setLineDash([4, 3]); ctx.beginPath();
+      state.plan.pts.forEach((p, i) => { if (i === 0) ctx.moveTo(X(p.y), Z(p.z)); else ctx.lineTo(X(p.y), Z(p.z)); });
+      ctx.stroke(); ctx.setLineDash([]);
+    }
+    // potholed lines
+    for (const h of state.holes) for (const f of (h.found || [])) {
+      ctx.fillStyle = f.color || RG.amber; ctx.beginPath(); ctx.arc(X(h.y), Z(f.z), 4, 0, 7); ctx.fill();
+      ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.stroke();
+      rgText(f.letter + " " + f.z.toFixed(1) + "′", X(h.y) + 6, Z(f.z) + 3, 50, 8, "#fff", "left", true);
+    }
+    // target
+    ctx.strokeStyle = RG.amber; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(X(state.target.y), Z(state.target.z), 5, 0, 7); ctx.stroke();
+    // bore path
+    const log = state.rigLog.filter(r => r.rod < state.rodN && r.depth != null);
+    ctx.strokeStyle = RG.cyan; ctx.lineWidth = 2.2; ctx.lineJoin = "round"; ctx.beginPath();
+    if (state.seat === "driller") {
+      state.trail.forEach((p, i) => { if (i === 0) ctx.moveTo(X(p.y), Z(p.z)); else ctx.lineTo(X(p.y), Z(p.z)); });
+    } else log.forEach((r, i) => { if (i === 0) ctx.moveTo(X(r.y), Z(r.depth)); else ctx.lineTo(X(r.y), Z(r.depth)); });
+    ctx.stroke();
+    for (const r of log) {
+      ctx.fillStyle = RG.cyan; ctx.beginPath(); ctx.arc(X(r.y), Z(r.depth), 3, 0, 7); ctx.fill();
+      rgText(String(r.rod), X(r.y), Z(r.depth) - 5, 14, 8, "#fff", "center", true);
+    }
+    if (state.seat === "driller" && state.started) { ctx.fillStyle = RG.amber; ctx.beginPath(); ctx.arc(X(state.y), Z(state.z), 4, 0, 7); ctx.fill(); }
+    ctx.restore();
+    ctx.strokeStyle = RG.edge; ctx.strokeRect(px0, py0, px1 - px0, py1 - py0);
+    for (const z of [0, 2, 4, 6, 8]) rgText(z + "′", px0 - 3, Z(z) + 3, 24, 8, RG.dim, "right", false);
+    const d0 = yA - (state.entryPit ? state.entryPit.y : 4);
+    for (let d = 0; d <= yB - (state.entryPit ? state.entryPit.y : 4); d += 10) {
+      const y = (state.entryPit ? state.entryPit.y : 4) + d; if (y < yA) continue;
+      rgText(d + "′", X(y), py1 + 11, 24, 8, RG.dim, "center", false);
+    }
+    rgText(state.seat === "locator" ? "from your depth reads" : "live bore", P.x + P.w - 7, P.y + 11, P.w * 0.45, 7.5, RG.dim, "right", false);
+    // rod log table
+    const T = G.P.table; rgPanel(T, "ROD LOG");
+    const cols = state.seat === "locator" ? ["ROD", "CALL", "PITCH", "DEPTH", "DIST"] : ["ROD", "TIME", "PITCH", "DEPTH", "DIST"];
+    const cx = [0.04, 0.2, 0.42, 0.62, 0.84].map(f => T.x + T.w * f);
+    cols.forEach((c, i) => rgText(c, cx[i], T.y + 19, T.w * 0.18, 7.5, RG.dim, "left", true));
+    const rows = state.rigLog.filter(r => r.rod < state.rodN).slice(-5);
+    const live = { rod: state.rodN, live: true };
+    const all = rows.concat([live]);
+    all.forEach((r, i) => {
+      const y = T.y + 33 + i * 15;
+      if (r.live) {
+        ctx.fillStyle = "rgba(43,120,255,0.18)"; ctx.fillRect(T.x + 3, y - 11, T.w - 6, 14);
+        const dd = state.y - (state.entryPit ? state.entryPit.y : 0);
+        const cells = [String(r.rod) + " ▸", state.seat === "locator" ? "…" : fmtMS(state.time), fmtSigned(D.pitch, 1) + "%", state.seat === "locator" ? (D.depth != null ? fmtDepth(D.depth) : "–") : fmtDepth(state.z), dd.toFixed(0) + "′"];
+        cells.forEach((c, k) => rgText(c, cx[k], y, T.w * 0.19, 9.5, RG.cyan, "left", true));
+      } else {
+        const cells = [String(r.rod), state.seat === "locator" ? (r.call ? (r.call.steer === 0 ? "ROT" : fmtClock(r.call.hour) + "·" + r.call.steer + "′") : "—") : fmtMS(r.time),
+          fmtSigned(r.pitch, 1) + "%", r.depth != null ? fmtDepth(r.depth) : "no read", r.dist.toFixed(0) + "′"];
+        cells.forEach((c, k) => rgText(c, cx[k], y, T.w * 0.19, 9.5, k === 3 && r.depth == null ? RG.red : RG.txt, "left", false));
+      }
+    });
+  }
+
+  /* ---------- touch / click ---------- */
+  function rigPointerDown(p, ptr) {
+    const G = rigGeom();
+    if (state.viewT < 1) { ptr.kind = "none"; return; }
+    for (const t of G.tabs) if (inRect(p, t)) { ptr.kind = "rigui"; ptr.tab = t.name; return; }
+    if (state.rigTab === "home" && state.seat === "driller" && state.mode === "play" && inRect(p, G.P.roll)) { ptr.kind = "rigdial"; rigDialPoint(p); return; }
+    ptr.kind = "none";
+  }
+  function rigDialPoint(p) {
+    const P = rigGeom().P.roll;
+    const r = Math.max(14, Math.min(P.w / 2 - 10, (P.h - 36) / 2));
+    const cx = P.x + P.w / 2, cy = P.y + 16 + r;
+    const dx = p.x - cx, dy = p.y - cy;
+    if (Math.hypot(dx, dy) < r * 0.15) return;
+    let ang = Math.atan2(dx, -dy); if (ang < 0) ang += Math.PI * 2;
+    let hour = Math.round(ang / (Math.PI / 6)) % 12; if (hour === 0) hour = 12;
+    setFace(hour);
+  }
+  function rigPointerUp(p, P) {
+    const G = rigGeom();
+    const t = G.tabs.find(t => t.name === P.tab);
+    if (!t || !inRect(p, t)) return;
+    if (t.name === "HOME") state.rigTab = "home";
+    else if (t.name === "PLOT") state.rigTab = "plot";
+    else if (t.name === "TRAIL") setView("trail");
+    else if (t.name === "EXIT") setView(state.rxReturn || "job");
   }
 
   /* ---------- draw helpers (v4 engine) ---------- */
@@ -2657,6 +3113,18 @@
     const x = cam.X(I.x), y = cam.Y(I.y);
     const w = I.w * cam.s, d = I.d * cam.s;
     ctx.save();
+    // buried outfall pipe stub poking out of the box — drawn at its real hit width
+    if (I.pipe) {
+      ctx.strokeStyle = "#5e5c54";
+      ctx.lineWidth = Math.max(2, I.pipe.r * 2 * cam.s);
+      ctx.lineCap = "round";
+      ctx.globalAlpha = 0.95;
+      ctx.beginPath();
+      ctx.moveTo(cam.X(I.pipe.ax), cam.Y(I.pipe.ay));
+      ctx.lineTo(cam.X(I.pipe.bx), cam.Y(I.pipe.by));
+      ctx.stroke();
+      ctx.globalAlpha = 1; ctx.lineCap = "butt";
+    }
     // concrete apron
     ctx.fillStyle = "#9a927e";
     ctx.fillRect(x - w / 2 - 3, y - d / 2 - 3, w + 6, d + 6);
@@ -2686,15 +3154,12 @@
     }
     ctx.strokeStyle = "#8a9096";
     ctx.strokeRect(gx, gy, gw, gd);
-    // short buried-outfall hint along the curb (still a structure tied to the visible box)
-    if (I.pipe) {
-      ctx.strokeStyle = "rgba(90,88,80,0.55)";
-      ctx.lineWidth = Math.max(2, I.pipe.r * 2 * cam.s);
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      ctx.moveTo(cam.X(I.pipe.ax), cam.Y(I.pipe.ay));
-      ctx.lineTo(cam.X(I.pipe.bx), cam.Y(I.pipe.by));
-      ctx.stroke();
+    if (window.__HDD_HITBOX) {   // debug: the exact collision footprint
+      const hh = inletHalf(I);
+      ctx.strokeStyle = "#ff3b6b"; ctx.lineWidth = 1.4; ctx.setLineDash([3, 2]);
+      ctx.strokeRect(x - hh.hw * cam.s, y - hh.hd * cam.s, hh.hw * 2 * cam.s, hh.hd * 2 * cam.s);
+      if (I.pipe) { ctx.beginPath(); ctx.arc(cam.X(I.pipe.ax), cam.Y(I.pipe.ay), I.pipe.r * cam.s, 0, 7); ctx.arc(cam.X(I.pipe.bx), cam.Y(I.pipe.by), I.pipe.r * cam.s, 0, 7); ctx.stroke(); }
+      ctx.setLineDash([]);
     }
     ctx.fillStyle = "#e8d5c0";
     ctx.font = "bold " + Math.max(7, cam.s * 0.55) + "px Arial";
@@ -3215,9 +3680,11 @@
     canvas.setPointerCapture(e.pointerId);
     ptr = { id: e.pointerId, kind: null, x0: p.x, y0: p.y, moved: false };
     if (state.view === "rx") { ptr.kind = "rx"; return; }
+    if (state.view === "rig") { rigPointerDown(p, ptr); return; }
     if (state.viewT < 1) { ptr.kind = "none"; return; }
     const cam = curCam();
     if (state.view === "trail" && inRect(p, trailChipRect(cam))) { ptr.kind = "exitTrail"; return; }
+    if (state.view === "trail" && inRect(p, rigChipRect(cam))) { ptr.kind = "toRig"; return; }
     const d = dialHit(p, cam);
     if (d && state.mode === "play") { ptr.kind = "dial"; setFaceFromPoint(p, d); return; }
     const bx = cam.X(state.box.x), by = cam.Y(state.box.y);
@@ -3236,7 +3703,8 @@
     const p = eventToCanvas(e);
     if (Math.hypot(p.x - ptr.x0, p.y - ptr.y0) > 10) ptr.moved = true;
     const cam = curCam();
-    if (ptr.kind === "dial") { const d = dialLayout(camJob()); if (d) setFaceFromPoint(p, d); }
+    if (ptr.kind === "rigdial") rigDialPoint(p);
+    else if (ptr.kind === "dial") { const d = dialLayout(camJob()); if (d) setFaceFromPoint(p, d); }
     else if (ptr.kind === "walk") walk.target = { x: cam.wx(p.x), y: cam.wy(p.y), hold: true };
     else if (ptr.kind === "box" && ptr.moved && state.seat === "locator" && state.mode === "play") {
       ptr.kind = "walk"; walk.target = { x: cam.wx(p.x), y: cam.wy(p.y), hold: true };
@@ -3252,10 +3720,13 @@
     const p = eventToCanvas(e);
     const cam = curCam();
     if (P.kind === "walk") { if (walk.target) walk.target.hold = false; return; }
+    if (P.kind === "rigdial") return;
+    if (P.kind === "rigui") { rigPointerUp(p, P); return; }
     if (P.kind === "rx") { walk.joy = null; if (!P.moved) setView(state.rxReturn || "job"); return; }
     if (P.moved) return;
     if (P.kind === "box") setView("rx");
-    else if (P.kind === "rig") setView("trail");
+    else if (P.kind === "rig") setView("rig");
+    else if (P.kind === "toRig") setView("rig");
     else if (P.kind === "exitTrail") setView("job");
     else if (P.kind === "dig") digPothole(cam.wx(p.x), cam.wy(p.y));
     else if (P.kind === "none" && state.view === "trail" && state.seat === "driller") setView("job");
@@ -3274,6 +3745,9 @@
     if (state.mode === "intro" && isKey(e, " ", "Enter", "Escape")) { skipIntro(); return; }
     if (!state.world) return;
     if (isKey(e, "l", "L")) { setView(state.view === "rx" ? (state.rxReturn || "job") : "rx"); return; }
+    if (isKey(e, "v", "V")) { setView(state.view === "rig" ? (state.rxReturn || "job") : "rig"); return; }
+    if (state.view === "rig" && isKey(e, "1")) { state.rigTab = "home"; return; }
+    if (state.view === "rig" && isKey(e, "2")) { state.rigTab = "plot"; return; }
     if (isKey(e, "t", "T")) { setView(state.view === "trail" ? "job" : "trail"); return; }
     if (isKey(e, "Escape")) { setView("job"); return; }
     if (isKey(e, "m", "M")) { toggleMute(); return; }
@@ -3404,6 +3878,7 @@
     else if (state.mode === "play") { if (state.seat === "locator") stepLocator(dt); else stepDriller(dt); }
     else drillOn(false);
     if (state.viewT < 1) state.viewT = Math.min(1, state.viewT + dt / 0.45);
+    sampleRig(dt);
     if (state.shake > 0) state.shake = Math.max(0, state.shake - dt * 2.2);
     if (state.flash > 0) state.flash = Math.max(0, state.flash - dt * 1.8);
     if (state.potholeT > 0) state.potholeT = Math.max(0, state.potholeT - dt);
@@ -3429,7 +3904,8 @@
     ctx.font = "bold 11px Arial";
     const job = { x: cam.ox + 4, y: 4, w: ctx.measureText(state.job.name).width, h: 14 };
     const ov = (a, b) => !!(a && b && rectsOverlap(a, b));
-    return { viewport: { w: cam.W, h: cam.H }, stress, dial, chip, exitPit, entryPit, job,
+    const rig = state.entryPit ? rigRect(cam) : null;
+    return { viewport: { w: cam.W, h: cam.H }, stress, dial, chip, exitPit, entryPit, job, rig,
       overlaps: { stressExit: ov(stress, exitPit), dialExit: ov(dial, exitPit), dialEntry: ov(dial, entryPit),
         stressEntry: ov(stress, entryPit), chipExit: ov(chip, exitPit), jobExit: ov(job, exitPit), chipDial: ov(chip, dial) } };
   }
@@ -3441,7 +3917,7 @@
       return {
         mode: state.mode, seat: state.seat, scen: state.scenIdx, view: state.view, viewT: state.viewT,
         x: state.x, y: state.y, z: state.z, hx: state.hx, hy: state.hy, hz: state.hz,
-        rodN: state.rodN, bend: state.bend, runPeakBend: state.runPeakBend, strikes: state.strikes, face: state.face,
+        rodN: state.rodN, rodProg: state.rodProg, bend: state.bend, runPeakBend: state.runPeakBend, strikes: state.strikes, face: state.face,
         box: { x: state.box.x, y: state.box.y }, potholesLeft: state.potholesLeft, found: state.found,
         target: state.target, start: state.start, solvable: state.solvable, planHitsHazard: state.planHitsHazard,
         lastCoach: state.lastCoach, coachOpen: el.coach.classList.contains("show"),
@@ -3453,6 +3929,14 @@
       };
     },
     reading: () => getReading(),
+    inlets: () => state.inlets.map(I => ({ x: I.x, y: I.y, w: I.w, d: I.d, z1: I.z1, hidden: !!I.hidden, pipe: I.pipe ? { ...I.pipe } : null })),
+    hitInlet: (x, y, z) => !!hitInletAt(state.inlets, x, y, z),
+    hitbox(on) { window.__HDD_HITBOX = !!on; },
+    inletPad(v) { INLET_PAD = v; },
+    rigTab(t) { state.rigTab = t; },
+    rigInfo: rigInfo,
+    rigData() { const D = rigData(); return { depth: D.depth, age: D.age, pred: D.pred, pitch: D.pitch, roll: D.roll, rolling: D.rolling, battery: D.battery, temp: D.temp, aim: D.aim, hour: D.hour, logN: state.rigLog.length, histN: state.rigHist.length }; },
+    rigLog: () => state.rigLog.map(r => ({ ...r })),
     layout: layoutInfo,
     view(v) { setView(v); },
     setBox(x, y) { state.box.x = x; state.box.y = y; },
@@ -3463,6 +3947,28 @@
     dig(x, y) { return digPothole(x, y); },
     setInput(m) { Object.assign(input, m || {}); },
     coachDemo(key, c) { showCoach(key, c || { label: "gas", z: "2.4", off: "4.6", rod: 3, bend: "16", steer: 8, d: "6.2" }); },
+    dodgeStats(scen, seed) {   // test-only: how many simple 'steer N ft early, then rotate' plans get past the inlet?
+      const S = buildScenario(scen, seed);
+      const env = { world: S.B.world, lines: S.B.lines, inlets: S.B.inlets, target: S.B.target };
+      const I = S.B.inlets.find(i => !i.hidden);
+      const plans = [];
+      for (const k of [1, 2]) for (let r = 0; r + k <= 5; r++) for (const h of [3, 9]) for (const st of [2, 3, 4, 5]) plans.push({ k, r, h, st });
+      let pass = 0, hitInlet = 0, tot = 0, passByRods = { 1: 0, 2: 0 }, totByRods = { 1: 0, 2: 0 };
+      for (const pl of plans) {
+        const calls = [];
+        for (let i = 0; i < 7; i++) calls.push(i >= pl.r && i < pl.r + pl.k ? { hour: pl.h, steer: pl.st } : { hour: 12, steer: 0 });
+        let s = { x: S.start.x, y: S.start.y, z: S.start.z, dir: S.start.dir }, ok = true, jam = false;
+        for (const c of calls) {
+          const r = simCall(env, s, c.hour, c.steer, null);
+          if (r.hit && r.hit.kind === "inlet") { ok = false; jam = true; break; }
+          if (r.hit || r.snap || r.reached) { if (r.y < I.y + 1.5 && r.hit) ok = false; break; }
+          s = { x: r.x, y: r.y, z: r.z, dir: r.dir };
+          if (s.y > I.y + 1.5) break;
+        }
+        tot++; totByRods[pl.k]++; if (ok) { pass++; passByRods[pl.k]++; } if (jam) hitInlet++;
+      }
+      return { tot, pass, hitInlet, passByRods, totByRods };
+    },
     solve(scen, seed) {
       const t0 = performance.now();
       const S = buildScenario(scen, seed);
@@ -3484,6 +3990,8 @@
 
   window.addEventListener("resize", resize);
   resize();
+  // the play area changes height when a seat's control pad swaps in — keep the canvas matched to it
+  if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(wrap);
   renderTitle();
   requestAnimationFrame(tick);
   const q0 = new URLSearchParams(location.search);
